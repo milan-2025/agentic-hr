@@ -13,6 +13,7 @@ import {
 } from "@/server/actions/auth";
 import { idleState } from "@/server/actions/types";
 import { ResendVerificationForm } from "./resend-verification-form";
+import { ActionForm } from "@/components/shared/action-form";
 
 function LoginLink() {
   return (
@@ -38,11 +39,11 @@ export function VerifyEmailForm({ token }: { token: string }) {
   }
   return (
     <div className="grid gap-4">
-      <form action={action} className="grid gap-4">
+      <ActionForm action={action} className="grid gap-4">
         <FormMessage status={state.status} message={state.message} />
         <input type="hidden" name="token" value={token} />
         <SubmitButton size="lg">Verify my email</SubmitButton>
-      </form>
+      </ActionForm>
       {state.status === "error" ? <ResendVerificationForm /> : null}
     </div>
   );
@@ -52,7 +53,7 @@ export function ForgotPasswordForm() {
   const [state, action] = useActionState(forgotPasswordAction, idleState);
   if (state.status === "success") return <FormMessage status="success" message={state.message} />;
   return (
-    <form action={action} className="grid gap-4" noValidate>
+    <ActionForm action={action} className="grid gap-4" noValidate>
       <FormMessage status={state.status} message={state.message} />
       <FormField
         label="Work email"
@@ -64,7 +65,7 @@ export function ForgotPasswordForm() {
         errors={state.fieldErrors?.email}
       />
       <SubmitButton size="lg">Send reset link</SubmitButton>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -79,7 +80,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     );
   }
   return (
-    <form action={action} className="grid gap-4" noValidate>
+    <ActionForm action={action} className="grid gap-4" noValidate>
       <FormMessage status={state.status} message={state.message} />
       <input type="hidden" name="token" value={token} />
       <FormField
@@ -100,6 +101,6 @@ export function ResetPasswordForm({ token }: { token: string }) {
         errors={state.fieldErrors?.confirm}
       />
       <SubmitButton size="lg">Update password</SubmitButton>
-    </form>
+    </ActionForm>
   );
 }

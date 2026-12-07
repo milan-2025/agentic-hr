@@ -9,6 +9,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { INDIAN_STATES } from "@/lib/india/states";
 import { createCompanyAction, suggestSlugAction } from "@/server/actions/company";
 import { idleState } from "@/server/actions/types";
+import { ActionForm } from "@/components/shared/action-form";
 
 const STATES = Object.entries(INDIAN_STATES).sort((a, b) => a[1].localeCompare(b[1]));
 
@@ -29,7 +30,7 @@ export function CreateCompanyForm({ host }: { host: string }) {
   }, [name]);
 
   return (
-    <form action={action} className="grid gap-5" noValidate>
+    <ActionForm action={action} className="grid gap-5" noValidate>
       <FormMessage status={state.status} message={state.message} />
       <FormField
         label="Company name"
@@ -85,6 +86,6 @@ export function CreateCompanyForm({ host }: { host: string }) {
         </p>
       </div>
       <SubmitButton size="lg">Create company</SubmitButton>
-    </form>
+    </ActionForm>
   );
 }

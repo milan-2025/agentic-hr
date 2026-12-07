@@ -1,7 +1,7 @@
 import "server-only";
 import { Types, type ClientSession } from "mongoose";
 import { writeAudit } from "@/lib/audit";
-import { blindIndex, encryptField, lastChars } from "@/lib/crypto/field";
+import { blindIndex, decryptField, encryptField, lastChars } from "@/lib/crypto/field";
 import { fieldKeys } from "@/lib/crypto/keys";
 import { connectDb } from "@/lib/db/connect";
 import { Branch, Company, Department, Designation, Employee } from "@/lib/db/models";
@@ -11,10 +11,12 @@ import { INDEX_SCOPE } from "@/lib/employees/constants";
 import type {
   EmployeeBankInput,
   EmployeeJobInput,
+  EmployeePersonalInput,
   EmployeeStatutoryInput,
 } from "@/lib/employees/schema";
 import { scoped, type TenantContext } from "@/lib/tenant";
 import { DomainError } from "@/server/errors";
+import { fullName, reportsOf } from "./employee-queries";
 
 export type Sealed = { enc: string; last4: string; hash: string };
 
@@ -56,24 +58,40 @@ async function assertRefs(
   input: Pick<EmployeeJobInput, "branchId" | "departmentId" | "designationId" | "managerId">,
   selfId: Types.ObjectId | null,
   session: ClientSession,
+  /** Ids the employee already has: these may stay even if since archived. */
+  keep: Set<string> = new Set(),
 ): Promise<void> {
   const db = scoped(ctx);
+  const live = (id: string | undefined) => (id && keep.has(id) ? {} : { archivedAt: null });
   const checks: [string | undefined, () => Promise<unknown>, string][] = [
     [
       input.branchId,
-      () => db.findOne(Branch, { _id: input.branchId, archivedAt: null }, { session }).lean(),
+      () =>
+        db.findOne(Branch, { _id: input.branchId, ...live(input.branchId) }, { session }).lean(),
       "branchId",
     ],
     [
       input.departmentId,
       () =>
-        db.findOne(Department, { _id: input.departmentId, archivedAt: null }, { session }).lean(),
+        db
+          .findOne(
+            Department,
+            { _id: input.departmentId, ...live(input.departmentId) },
+            { session },
+          )
+          .lean(),
       "departmentId",
     ],
     [
       input.designationId,
       () =>
-        db.findOne(Designation, { _id: input.designationId, archivedAt: null }, { session }).lean(),
+        db
+          .findOne(
+            Designation,
+            { _id: input.designationId, ...live(input.designationId) },
+            { session },
+          )
+          .lean(),
       "designationId",
     ],
     [
@@ -112,6 +130,7 @@ export async function createEmployee(
     const employeeCode = input.employeeCode ?? (await nextEmployeeCode(ctx, session));
     const s = input.statutory;
     const b = input.bank;
+    if (s?.pan) await assertPanUnique(ctx, s.pan, null, session);
     const created = await scoped(ctx).create(
       Employee,
       {
@@ -122,6 +141,7 @@ export async function createEmployee(
         workEmail: input.workEmail ?? null,
         phone: input.phone ?? null,
         dateOfJoining: input.dateOfJoining,
+        dateOfLeaving: input.dateOfLeaving ?? null,
         status: input.status,
         employmentType: input.employmentType,
         branchId: input.branchId ? new Types.ObjectId(input.branchId) : null,
@@ -153,7 +173,7 @@ export async function createEmployee(
         // Never put sensitive values in the audit log: only what changed, masked.
         after: {
           employeeCode,
-          name: `${input.firstName} ${input.lastName ?? ""}`.trim(),
+          name: fullName(input),
           dateOfJoining: input.dateOfJoining,
           pan: s?.pan ? `•••••••${lastChars(s.pan)}` : undefined,
           bankAccount: b ? `••••${lastChars(b.accountNumber)}` : undefined,
@@ -171,4 +191,320 @@ export async function createEmployee(
     }
     throw err;
   }
+}
+
+// ---------------------------------------------------------------------------------------
+// Updates (one per profile section). Each writes a masked before/after diff to the audit log.
+// ---------------------------------------------------------------------------------------
+
+function parseEmployeeId(id: string): Types.ObjectId {
+  if (!Types.ObjectId.isValid(id)) throw new DomainError("Employee not found.");
+  return new Types.ObjectId(id);
+}
+
+async function loadForUpdate(ctx: TenantContext, _id: Types.ObjectId, session: ClientSession) {
+  const e = await scoped(ctx).findById(Employee, _id, { session }).lean();
+  if (!e) throw new DomainError("Employee not found.");
+  return e;
+}
+
+/** Only the keys whose values changed, for a readable audit entry. */
+export function diff(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): { before: Record<string, unknown>; after: Record<string, unknown> } | null {
+  const b: Record<string, unknown> = {};
+  const a: Record<string, unknown> = {};
+  for (const key of Object.keys(after)) {
+    const x = JSON.stringify(before[key] ?? null);
+    const y = JSON.stringify(after[key] ?? null);
+    if (x !== y) {
+      b[key] = before[key] ?? null;
+      a[key] = after[key] ?? null;
+    }
+  }
+  return Object.keys(a).length ? { before: b, after: a } : null;
+}
+
+const idOrNull = (v: string | undefined) => (v ? new Types.ObjectId(v) : null);
+const str = (v: unknown) => (v == null ? null : String(v));
+
+export async function updateEmployeeJob(
+  ctx: TenantContext,
+  id: string,
+  input: EmployeeJobInput,
+): Promise<void> {
+  await connectDb();
+  const _id = parseEmployeeId(id);
+  try {
+    await withTransaction(async (session) => {
+      const e = await loadForUpdate(ctx, _id, session);
+      const keep = new Set(
+        [e.branchId, e.departmentId, e.designationId].filter(Boolean).map(String),
+      );
+      await assertRefs(ctx, input, _id, session, keep);
+      if (input.managerId) {
+        // No loops: the new manager can't be someone who (indirectly) reports to this person.
+        const reports = await reportsOf(ctx, _id);
+        if (reports.some((r) => r.equals(input.managerId!))) {
+          throw new DomainError("That person reports to this employee.", "managerId");
+        }
+      }
+      const next = {
+        employeeCode: input.employeeCode ?? e.employeeCode,
+        firstName: input.firstName,
+        lastName: input.lastName ?? "",
+        workEmail: input.workEmail ?? null,
+        phone: input.phone ?? null,
+        dateOfJoining: input.dateOfJoining,
+        dateOfLeaving: input.dateOfLeaving ?? null,
+        status: input.status,
+        employmentType: input.employmentType,
+        branchId: idOrNull(input.branchId),
+        departmentId: idOrNull(input.departmentId),
+        designationId: idOrNull(input.designationId),
+        managerId: idOrNull(input.managerId),
+      };
+      const before = {
+        employeeCode: e.employeeCode,
+        firstName: e.firstName,
+        lastName: e.lastName ?? "",
+        workEmail: e.workEmail ?? null,
+        phone: e.phone ?? null,
+        dateOfJoining: e.dateOfJoining,
+        dateOfLeaving: e.dateOfLeaving ?? null,
+        status: e.status,
+        employmentType: e.employmentType,
+        branchId: str(e.branchId),
+        departmentId: str(e.departmentId),
+        designationId: str(e.designationId),
+        managerId: str(e.managerId),
+      };
+      const changes = diff(before, {
+        ...next,
+        branchId: str(next.branchId),
+        departmentId: str(next.departmentId),
+        designationId: str(next.designationId),
+        managerId: str(next.managerId),
+      });
+      if (!changes) return;
+      await scoped(ctx).updateOne(Employee, { _id }, { $set: next }, { session });
+      await writeAudit(
+        ctx,
+        {
+          action: "employee.updated",
+          entityType: "employee",
+          entityId: id,
+          ...changes,
+          meta: { section: "job" },
+        },
+        { session },
+      );
+    });
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) {
+      throw new DomainError("That employee code is already in use.", "employeeCode");
+    }
+    throw err;
+  }
+}
+
+export async function updateEmployeePersonal(
+  ctx: TenantContext,
+  id: string,
+  input: EmployeePersonalInput,
+): Promise<void> {
+  await connectDb();
+  const _id = parseEmployeeId(id);
+  await withTransaction(async (session) => {
+    const e = await loadForUpdate(ctx, _id, session);
+    const permanent = input.permanentSameAsCurrent ? input.currentAddress : input.permanentAddress;
+    const next = {
+      dateOfBirth: input.dateOfBirth ?? null,
+      gender: input.gender ?? null,
+      personalEmail: input.personalEmail ?? null,
+      currentAddress: input.currentAddress,
+      permanentAddress: permanent,
+      emergencyContact: input.emergencyContact,
+    };
+    const changes = diff(
+      {
+        dateOfBirth: e.dateOfBirth ?? null,
+        gender: e.gender ?? null,
+        personalEmail: e.personalEmail ?? null,
+        currentAddress: e.currentAddress ?? {},
+        permanentAddress: e.permanentAddress ?? {},
+        emergencyContact: e.emergencyContact ?? {},
+      },
+      next,
+    );
+    if (!changes) return;
+    await scoped(ctx).updateOne(Employee, { _id }, { $set: next }, { session });
+    // Personal details are personal data: record WHICH fields changed, not their values.
+    await writeAudit(
+      ctx,
+      {
+        action: "employee.updated",
+        entityType: "employee",
+        entityId: id,
+        meta: { section: "personal", fields: Object.keys(changes.after) },
+      },
+      { session },
+    );
+  });
+}
+
+async function assertPanUnique(
+  ctx: TenantContext,
+  pan: string,
+  selfId: Types.ObjectId | null,
+  session: ClientSession,
+): Promise<void> {
+  const hash = blindIndex(fieldKeys(), INDEX_SCOPE.pan, pan);
+  const other = await scoped(ctx)
+    .findOne(
+      Employee,
+      { "statutory.pan.hash": hash, ...(selfId ? { _id: { $ne: selfId } } : {}) },
+      { session },
+    )
+    .select("employeeCode firstName lastName")
+    .lean();
+  if (other) {
+    throw new DomainError(
+      `This PAN is already on ${fullName(other)} (${other.employeeCode}).`,
+      "pan",
+    );
+  }
+}
+
+/** Statutory IDs. A blank PAN keeps the saved one (we never send the full PAN back to forms). */
+export async function updateEmployeeStatutory(
+  ctx: TenantContext,
+  id: string,
+  input: EmployeeStatutoryInput,
+): Promise<void> {
+  await connectDb();
+  const _id = parseEmployeeId(id);
+  await withTransaction(async (session) => {
+    const e = await loadForUpdate(ctx, _id, session);
+    if (input.pan) await assertPanUnique(ctx, input.pan, _id, session);
+    const before = {
+      uan: e.statutory?.uan ?? null,
+      esiNumber: e.statutory?.esiNumber ?? null,
+      pan: e.statutory?.pan?.last4 ? `•••••••${e.statutory.pan.last4}` : null,
+      aadhaarLast4: e.statutory?.aadhaarLast4 ?? null,
+      taxRegime: e.statutory?.taxRegime ?? "new",
+    };
+    const after = {
+      uan: input.uan ?? null,
+      esiNumber: input.esiNumber ?? null,
+      pan: input.pan ? `•••••••${lastChars(input.pan)}` : before.pan,
+      aadhaarLast4: input.aadhaarLast4 ?? null,
+      taxRegime: input.taxRegime,
+    };
+    const changes = diff(before, after);
+    if (!changes && !input.pan) return;
+    const set: Record<string, unknown> = {
+      "statutory.uan": after.uan,
+      "statutory.esiNumber": after.esiNumber,
+      "statutory.aadhaarLast4": after.aadhaarLast4,
+      "statutory.taxRegime": after.taxRegime,
+    };
+    if (input.pan) set["statutory.pan"] = seal(INDEX_SCOPE.pan, input.pan);
+    await scoped(ctx).updateOne(Employee, { _id }, { $set: set }, { session });
+    await writeAudit(
+      ctx,
+      {
+        action: "employee.updated",
+        entityType: "employee",
+        entityId: id,
+        ...(changes ?? { before: {}, after: { pan: after.pan } }),
+        meta: { section: "statutory" },
+      },
+      { session },
+    );
+  });
+}
+
+/**
+ * Bank details (always re-entered in full). Returns other employees with the SAME account
+ * number: allowed (rare family cases) but shown as a warning, and flagged again by the
+ * pre-payroll checks in Phase 5.
+ */
+export async function updateEmployeeBank(
+  ctx: TenantContext,
+  id: string,
+  input: Omit<EmployeeBankInput, "confirmAccountNumber">,
+): Promise<{ sharedWith: string[] }> {
+  await connectDb();
+  const _id = parseEmployeeId(id);
+  return withTransaction(async (session) => {
+    const e = await loadForUpdate(ctx, _id, session);
+    const account = seal(INDEX_SCOPE.bankAccount, input.accountNumber);
+    await scoped(ctx).updateOne(
+      Employee,
+      { _id },
+      {
+        $set: {
+          "bank.holderName": input.holderName,
+          "bank.ifsc": input.ifsc,
+          "bank.bankName": input.bankName ?? null,
+          "bank.account": account,
+        },
+      },
+      { session },
+    );
+    await writeAudit(
+      ctx,
+      {
+        action: "employee.updated",
+        entityType: "employee",
+        entityId: id,
+        before: {
+          holderName: e.bank?.holderName ?? null,
+          ifsc: e.bank?.ifsc ?? null,
+          account: e.bank?.account?.last4 ? `••••${e.bank.account.last4}` : null,
+        },
+        after: {
+          holderName: input.holderName,
+          ifsc: input.ifsc,
+          account: `••••${account.last4}`,
+        },
+        meta: { section: "bank" },
+      },
+      { session },
+    );
+    const shared = await scoped(ctx)
+      .find(Employee, { "bank.account.hash": account.hash, _id: { $ne: _id } }, { session })
+      .select("employeeCode firstName lastName")
+      .lean();
+    return {
+      sharedWith: shared.map((o) => `${fullName(o)} (${o.employeeCode})`),
+    };
+  });
+}
+
+export type SensitiveField = "pan" | "bankAccount";
+
+/** Decrypts one sensitive value for display. Always audited. Caller checks permission. */
+export async function revealSensitive(
+  ctx: TenantContext,
+  id: string,
+  field: SensitiveField,
+): Promise<string | null> {
+  await connectDb();
+  const _id = parseEmployeeId(id);
+  const path = field === "pan" ? "statutory.pan.enc" : "bank.account.enc";
+  const e = await scoped(ctx).findById(Employee, _id).select(`+${path}`).lean();
+  if (!e) throw new DomainError("Employee not found.");
+  const enc = field === "pan" ? e.statutory?.pan?.enc : e.bank?.account?.enc;
+  if (!enc) return null;
+  const value = decryptField(fieldKeys(), enc);
+  await writeAudit(ctx, {
+    action: "employee.sensitive_viewed",
+    entityType: "employee",
+    entityId: id,
+    meta: { field },
+  });
+  return value;
 }

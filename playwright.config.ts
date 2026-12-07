@@ -10,6 +10,10 @@ export default defineConfig({
   testDir: "./tests/e2e",
   globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: true,
+  // The dev server compiles pages on first request; give slow first loads room locally.
+  timeout: process.env.CI ? 30_000 : 60_000,
+  // Dev-mode server responses are slow when 4 browsers share it; CI runs a production build.
+  expect: { timeout: process.env.CI ? 5_000 : 15_000 },
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {

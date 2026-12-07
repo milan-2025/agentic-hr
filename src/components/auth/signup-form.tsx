@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/shared/submit-button";
 import { signUpAction } from "@/server/actions/auth";
 import { idleState } from "@/server/actions/types";
 import { GoogleButton } from "./google-button";
+import { ActionForm } from "@/components/shared/action-form";
 
 export function SignupForm({ google, callbackUrl }: { google: boolean; callbackUrl: string }) {
   const [state, action] = useActionState(signUpAction, idleState);
@@ -25,7 +26,7 @@ export function SignupForm({ google, callbackUrl }: { google: boolean; callbackU
           </div>
         </>
       ) : null}
-      <form action={action} className="grid gap-4" noValidate>
+      <ActionForm action={action} className="grid gap-4" noValidate>
         <FormMessage status={state.status} message={state.message} />
         <FormField
           label="Full name"
@@ -57,7 +58,7 @@ export function SignupForm({ google, callbackUrl }: { google: boolean; callbackU
           By continuing you agree to process your data under India&apos;s DPDP Act for running
           payroll. We only collect what payroll needs.
         </p>
-      </form>
+      </ActionForm>
     </div>
   );
 }

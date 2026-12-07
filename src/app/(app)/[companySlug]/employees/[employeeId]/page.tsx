@@ -1,0 +1,345 @@
+import { ArrowLeft, FileText, KeyRound, TriangleAlert } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Field, ProfileCard, ProfileTabs } from "@/components/employees/profile-parts";
+import { RevealValue } from "@/components/employees/reveal-value";
+import { EmployeeStatusBadge } from "@/components/employees/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { requireMember } from "@/lib/auth/guards";
+import { can } from "@/lib/auth/rbac";
+import { EMPLOYMENT_TYPE_LABELS, GENDER_LABELS } from "@/lib/employees/constants";
+import { formatDate, formatIsoDate } from "@/lib/format";
+import { INDIAN_STATES } from "@/lib/india/states";
+import { initials } from "@/lib/initials";
+import {
+  employeeActivity,
+  getEmployeeProfile,
+  type EmployeeProfile,
+} from "@/server/services/employee-queries";
+
+export const metadata: Metadata = { title: "Employee" };
+
+const TABS = [
+  { key: "overview", label: "Overview", full: false },
+  { key: "personal", label: "Personal", full: true },
+  { key: "bank-tax", label: "Bank & tax", full: true },
+  { key: "documents", label: "Documents", full: true },
+  { key: "activity", label: "Activity", full: true },
+] as const;
+type TabKey = (typeof TABS)[number]["key"];
+
+type Address = NonNullable<EmployeeProfile["personal"]>["currentAddress"];
+function formatAddress(a: Address): string | null {
+  if (!a?.line1 && !a?.city) return null;
+  return [a.line1, a.line2, a.city, a.state ? INDIAN_STATES[a.state] : null, a.pincode]
+    .filter(Boolean)
+    .join(", ");
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  "employee.created": "Added the employee",
+  "employee.updated": "Updated details",
+};
+const SECTION_LABELS: Record<string, string> = {
+  job: "job details",
+  personal: "personal details",
+  statutory: "tax & statutory IDs",
+  bank: "bank details",
+};
+
+export default async function EmployeeProfilePage({
+  params,
+  searchParams,
+}: PageProps<"/[companySlug]/employees/[employeeId]">) {
+  const { companySlug, employeeId } = await params;
+  const ctx = await requireMember(companySlug);
+  const e = await getEmployeeProfile(ctx, employeeId);
+  if (!e) notFound();
+
+  const sp = await searchParams;
+  const visibleTabs = TABS.filter((t) => !t.full || e.access === "full");
+  const requested = (Array.isArray(sp.tab) ? sp.tab[0] : sp.tab) as TabKey | undefined;
+  const tab: TabKey = visibleTabs.some((t) => t.key === requested) ? requested! : "overview";
+  const base = `/${ctx.companySlug}/employees/${e.id}`;
+  const canEdit = can(ctx.role, "employees:write");
+  const canReveal = can(ctx.role, "employees:sensitive");
+  const edit = (section: string) => (canEdit ? `${base}/edit/${section}` : undefined);
+  const activity = tab === "activity" ? await employeeActivity(ctx, e.id) : [];
+
+  return (
+    <div className="mx-auto grid w-full max-w-4xl gap-5">
+      <Link
+        href={`/${ctx.companySlug}/employees`}
+        className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" /> {e.access === "full" ? "Employees" : "My team"}
+      </Link>
+
+      <header className="flex items-start gap-4">
+        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground sm:size-16">
+          {initials(e.name)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold tracking-tight break-words sm:text-2xl">{e.name}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {[e.designation?.name, e.branch?.name].filter(Boolean).join(" · ") ||
+              "No designation yet"}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge variant="secondary" className="num">
+              {e.employeeCode}
+            </Badge>
+            <EmployeeStatusBadge status={e.status} />
+            {e.hasLogin ? (
+              <Badge variant="outline" title="Can log in to AgenticHR">
+                <KeyRound /> Has app login
+              </Badge>
+            ) : null}
+          </div>
+        </div>
+      </header>
+
+      <ProfileTabs
+        active={tab}
+        tabs={visibleTabs.map((t) => ({
+          key: t.key,
+          label: t.label,
+          href: t.key === "overview" ? base : `${base}?tab=${t.key}`,
+        }))}
+      />
+
+      <div key={tab} className="ahr-fade-up grid gap-4">
+        {tab === "overview" ? (
+          <>
+            <ProfileCard title="Job" editHref={edit("job")}>
+              <Field label="Designation">{e.designation?.name}</Field>
+              <Field label="Department">{e.department?.name}</Field>
+              <Field label="Branch">{e.branch?.name}</Field>
+              <Field label="Reports to">
+                {e.manager ? (
+                  e.access === "full" ? (
+                    <Link
+                      href={`/${ctx.companySlug}/employees/${e.manager.id}`}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {e.manager.name}
+                    </Link>
+                  ) : (
+                    e.manager.name
+                  )
+                ) : null}
+              </Field>
+              <Field label="Joined on">
+                <span className="num">{formatIsoDate(e.dateOfJoining)}</span>
+              </Field>
+              <Field label="Employment type">{EMPLOYMENT_TYPE_LABELS[e.employmentType]}</Field>
+              {e.dateOfLeaving ? (
+                <Field label="Last working day">
+                  <span className="num">{formatIsoDate(e.dateOfLeaving)}</span>
+                </Field>
+              ) : null}
+            </ProfileCard>
+            <ProfileCard title="Contact" editHref={edit("job")}>
+              <Field label="Mobile">
+                {e.phone ? (
+                  <a href={`tel:+91${e.phone}`} className="num underline-offset-4 hover:underline">
+                    {e.phone}
+                  </a>
+                ) : null}
+              </Field>
+              <Field label="Work email">{e.workEmail}</Field>
+            </ProfileCard>
+            {e.directReports.length > 0 ? (
+              <ProfileCard title={`Team · ${e.directReports.length}`}>
+                <div className="grid gap-1 sm:col-span-2">
+                  {e.directReports.map((r) => (
+                    <Link
+                      key={r.id}
+                      href={`/${ctx.companySlug}/employees/${r.id}`}
+                      className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm hover:bg-accent"
+                    >
+                      <span className="truncate">{r.name}</span>
+                      <span className="num text-xs text-muted-foreground">{r.employeeCode}</span>
+                    </Link>
+                  ))}
+                </div>
+              </ProfileCard>
+            ) : null}
+          </>
+        ) : null}
+
+        {tab === "personal" && e.personal ? (
+          <>
+            <ProfileCard title="About" editHref={edit("personal")}>
+              <Field label="Date of birth">
+                {e.personal.dateOfBirth ? (
+                  <span className="num">{formatIsoDate(e.personal.dateOfBirth)}</span>
+                ) : null}
+              </Field>
+              <Field label="Gender">
+                {e.personal.gender
+                  ? GENDER_LABELS[e.personal.gender as keyof typeof GENDER_LABELS]
+                  : null}
+              </Field>
+              <Field label="Personal email" wide>
+                {e.personal.personalEmail}
+              </Field>
+            </ProfileCard>
+            <ProfileCard title="Addresses" editHref={edit("personal")}>
+              <Field label="Current address" wide>
+                {formatAddress(e.personal.currentAddress)}
+              </Field>
+              <Field label="Permanent address" wide>
+                {formatAddress(e.personal.permanentAddress)}
+              </Field>
+            </ProfileCard>
+            <ProfileCard title="Emergency contact" editHref={edit("personal")}>
+              <Field label="Name">
+                {e.personal.emergencyContact?.name
+                  ? `${e.personal.emergencyContact.name}${e.personal.emergencyContact.relation ? ` (${e.personal.emergencyContact.relation})` : ""}`
+                  : null}
+              </Field>
+              <Field label="Mobile">
+                {e.personal.emergencyContact?.phone ? (
+                  <span className="num">{e.personal.emergencyContact.phone}</span>
+                ) : null}
+              </Field>
+            </ProfileCard>
+          </>
+        ) : null}
+
+        {tab === "bank-tax" && e.bank && e.statutory ? (
+          <>
+            {e.bank.sharedWith.length > 0 ? (
+              <div
+                role="alert"
+                className="flex gap-3 rounded-2xl border border-review/50 bg-review/10 p-4 text-sm"
+              >
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-review" />
+                <p>
+                  <span className="font-medium">Same bank account as </span>
+                  {e.bank.sharedWith.map((o, i) => (
+                    <span key={o.id}>
+                      {i > 0 ? ", " : ""}
+                      <Link
+                        href={`/${ctx.companySlug}/employees/${o.id}?tab=bank-tax`}
+                        className="underline underline-offset-4"
+                      >
+                        {o.name} ({o.employeeCode})
+                      </Link>
+                    </span>
+                  ))}
+                  . Please check this is correct before running payroll.
+                </p>
+              </div>
+            ) : null}
+            <ProfileCard title="Salary bank account" editHref={edit("bank")}>
+              <Field label="Account number">
+                {e.bank.accountLast4 ? (
+                  canReveal ? (
+                    <RevealValue
+                      companySlug={ctx.companySlug}
+                      employeeId={e.id}
+                      field="bankAccount"
+                      masked={`•••• ${e.bank.accountLast4}`}
+                      label="account number"
+                    />
+                  ) : (
+                    <span className="num">•••• {e.bank.accountLast4}</span>
+                  )
+                ) : null}
+              </Field>
+              <Field label="IFSC">
+                {e.bank.ifsc ? <span className="num">{e.bank.ifsc}</span> : null}
+              </Field>
+              <Field label="Account holder">{e.bank.holderName}</Field>
+              <Field label="Bank">{e.bank.bankName}</Field>
+            </ProfileCard>
+            <ProfileCard title="Tax & statutory IDs" editHref={edit("statutory")}>
+              <Field label="PAN">
+                {e.statutory.panLast4 ? (
+                  canReveal ? (
+                    <RevealValue
+                      companySlug={ctx.companySlug}
+                      employeeId={e.id}
+                      field="pan"
+                      masked={`••••••${e.statutory.panLast4}`}
+                      label="PAN"
+                    />
+                  ) : (
+                    <span className="num">••••••{e.statutory.panLast4}</span>
+                  )
+                ) : null}
+              </Field>
+              <Field label="Income-tax regime">
+                {e.statutory.taxRegime === "old" ? "Old regime" : "New regime"}
+              </Field>
+              <Field label="UAN (PF)">
+                {e.statutory.uan ? <span className="num">{e.statutory.uan}</span> : null}
+              </Field>
+              <Field label="ESI number">
+                {e.statutory.esiNumber ? (
+                  <span className="num">{e.statutory.esiNumber}</span>
+                ) : null}
+              </Field>
+              <Field label="Aadhaar">
+                {e.statutory.aadhaarLast4 ? (
+                  <span className="num">•••• •••• {e.statutory.aadhaarLast4}</span>
+                ) : null}
+              </Field>
+            </ProfileCard>
+          </>
+        ) : null}
+
+        {tab === "documents" ? (
+          <div className="grid place-items-center gap-2 rounded-2xl border border-dashed p-10 text-center">
+            <FileText className="size-8 text-muted-foreground" />
+            <p className="font-medium">Documents are coming next</p>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              Offer letters, ID proofs and certificates will be uploaded here, by HR or by the
+              employee through their onboarding link.
+            </p>
+          </div>
+        ) : null}
+
+        {tab === "activity" ? (
+          activity.length === 0 ? (
+            <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+              No activity yet.
+            </p>
+          ) : (
+            <ol className="grid gap-2">
+              {activity.map((a) => {
+                const section =
+                  typeof a.meta?.section === "string" ? SECTION_LABELS[a.meta.section] : null;
+                const label =
+                  a.action === "employee.updated" && section
+                    ? `Updated ${section}`
+                    : a.action === "employee.sensitive_viewed"
+                      ? `Viewed the full ${a.meta?.field === "pan" ? "PAN" : "bank account number"}`
+                      : (ACTION_LABELS[a.action] ?? a.action);
+                return (
+                  <li
+                    key={a.id}
+                    className="flex items-start justify-between gap-3 rounded-2xl border bg-card p-3 text-sm"
+                  >
+                    <span>
+                      <span className="font-medium">{a.actorName}</span>{" "}
+                      <span className="text-muted-foreground">
+                        {label.charAt(0).toLowerCase() + label.slice(1)}
+                      </span>
+                    </span>
+                    <time className="num shrink-0 text-xs text-muted-foreground">
+                      {formatDate(a.at)}
+                    </time>
+                  </li>
+                );
+              })}
+            </ol>
+          )
+        ) : null}
+      </div>
+    </div>
+  );
+}

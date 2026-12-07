@@ -25,3 +25,21 @@ export function formObject(formData: FormData): Record<string, string> {
   for (const [k, v] of formData.entries()) if (typeof v === "string") out[k] = v;
   return out;
 }
+
+/** Like formObject, but "currentAddress.city" becomes { currentAddress: { city } }. */
+export function nestedFormObject(formData: FormData): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of formData.entries()) {
+    if (typeof v !== "string") continue;
+    const parts = key.split(".");
+    if (parts.some((p) => p === "__proto__" || p === "constructor" || p === "prototype")) continue;
+    let node = out;
+    for (const p of parts.slice(0, -1)) {
+      const next = node[p];
+      if (typeof next !== "object" || next === null) node[p] = {};
+      node = node[p] as Record<string, unknown>;
+    }
+    node[parts[parts.length - 1]!] = v;
+  }
+  return out;
+}

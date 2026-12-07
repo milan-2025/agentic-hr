@@ -31,14 +31,34 @@ export function formatDisplay(value: number, format: DisplayFormat): string {
   }
 }
 
-const dateFmt = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Day, month (1–12) and year of an instant as seen in India. */
+const istParts = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "numeric",
   year: "numeric",
   timeZone: "Asia/Kolkata",
 });
 
+/**
+ * "DD MMM YYYY" built by hand: Intl's en-IN short month for September is "Sept", which
+ * breaks the fixed three-letter format (CLAUDE.md §6 rule 20).
+ */
+function ddMmmYyyy(day: number, month: number, year: number): string {
+  return `${String(day).padStart(2, "0")} ${MONTHS[month - 1]} ${year}`;
+}
+
 /** "07 Dec 2026" in Asia/Kolkata. */
 export function formatDate(d: Date): string {
-  return dateFmt.format(d);
+  const parts = Object.fromEntries(istParts.formatToParts(d).map((p) => [p.type, p.value]));
+  return ddMmmYyyy(Number(parts.day), Number(parts.month), Number(parts.year));
+}
+
+/** Calendar date "2026-04-01" → "01 Apr 2026" (no time-zone shift). */
+export function formatIsoDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  return ddMmmYyyy(Number(m[3]), Number(m[2]), Number(m[1]));
 }

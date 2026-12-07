@@ -10,6 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "@/lib/auth/roles";
 import { inviteMemberAction } from "@/server/actions/members";
 import { idleState } from "@/server/actions/types";
+import { ActionForm } from "@/components/shared/action-form";
 
 export function InviteMemberForm({ companySlug, roles }: { companySlug: string; roles: Role[] }) {
   const [state, action] = useActionState(inviteMemberAction, idleState);
@@ -22,7 +23,7 @@ export function InviteMemberForm({ companySlug, roles }: { companySlug: string; 
   const defaultRole: Role = roles.includes("employee") ? "employee" : (roles[0] ?? "employee");
 
   return (
-    <form
+    <ActionForm
       ref={formRef}
       action={action}
       className="mt-4 grid gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-start"
@@ -52,6 +53,6 @@ export function InviteMemberForm({ companySlug, roles }: { companySlug: string; 
       <SubmitButton className="sm:mt-[1.375rem]">
         <Send /> Send invite
       </SubmitButton>
-    </form>
+    </ActionForm>
   );
 }

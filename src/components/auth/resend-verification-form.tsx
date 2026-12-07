@@ -6,12 +6,13 @@ import { FormMessage } from "@/components/shared/form-message";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { resendVerificationAction } from "@/server/actions/auth";
 import { idleState } from "@/server/actions/types";
+import { ActionForm } from "@/components/shared/action-form";
 
 /** "Send me a new verification link". Email is pre-filled when known. */
 export function ResendVerificationForm({ email }: { email?: string }) {
   const [state, action] = useActionState(resendVerificationAction, idleState);
   return (
-    <form action={action} className="grid gap-3 rounded-2xl border bg-card p-4">
+    <ActionForm action={action} className="grid gap-3 rounded-2xl border bg-card p-4">
       <p className="text-sm font-medium">Need a new verification link?</p>
       <FormMessage status={state.status} message={state.message} />
       {email ? (
@@ -27,6 +28,6 @@ export function ResendVerificationForm({ email }: { email?: string }) {
         />
       )}
       <SubmitButton variant="outline">Resend link</SubmitButton>
-    </form>
+    </ActionForm>
   );
 }

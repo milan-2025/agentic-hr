@@ -23,6 +23,7 @@ import { ORG_KIND_LABELS, type OrgKind } from "@/lib/org/schema";
 import { saveOrgItemAction } from "@/server/actions/org";
 import { idleState, type ActionState } from "@/server/actions/types";
 import type { BranchRow, DepartmentRow, DesignationRow } from "@/server/services/org";
+import { ActionForm } from "@/components/shared/action-form";
 
 type Item = Partial<BranchRow & DesignationRow & DepartmentRow>;
 
@@ -94,7 +95,7 @@ export function OrgItemDialog({
           <DialogDescription>{DESCRIPTIONS[kind]}</DialogDescription>
         </DialogHeader>
         {/* key resets the fields each time the dialog opens */}
-        <form key={String(open)} action={action} className="grid gap-4" noValidate>
+        <ActionForm key={String(open)} action={action} className="grid gap-4" noValidate>
           <input type="hidden" name="companySlug" value={companySlug} />
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="id" value={item?.id ?? ""} />
@@ -179,7 +180,7 @@ export function OrgItemDialog({
             </DialogClose>
             <SubmitButton>{item?.id ? "Save changes" : `Add ${label.toLowerCase()}`}</SubmitButton>
           </DialogFooter>
-        </form>
+        </ActionForm>
       </DialogContent>
     </Dialog>
   );
