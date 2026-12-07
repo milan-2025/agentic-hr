@@ -15,7 +15,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   owner: "Full access, including billing and approving payroll.",
   hr_admin: "Manages employees, attendance, leave and invites.",
-  payroll_admin: "Runs payroll and edits salary & commission rules.",
+  payroll_admin: "Prepares payroll for the owner to approve; edits salary & commission rules.",
   manager: "Sees their team, approves leave and sales.",
   employee: "Sees only their own payslips, attendance and sales.",
 };

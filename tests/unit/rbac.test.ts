@@ -12,9 +12,14 @@ describe("RBAC matrix", () => {
     expect(allowed).toEqual(["self:read"]);
   });
 
-  it("only owner and payroll_admin can approve payroll", () => {
+  it("only the owner can approve + lock payroll (maker-checker)", () => {
     const approvers = ROLES.filter((r) => can(r, "payroll:approve"));
-    expect(approvers).toEqual(["owner", "payroll_admin"]);
+    expect(approvers).toEqual(["owner"]);
+  });
+
+  it("payroll_admin prepares payroll but cannot approve it", () => {
+    expect(can("payroll_admin", "payroll:run")).toBe(true);
+    expect(can("payroll_admin", "payroll:approve")).toBe(false);
   });
 
   it("only owner and payroll_admin can edit salary/commission rules", () => {

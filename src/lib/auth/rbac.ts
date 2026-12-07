@@ -44,8 +44,8 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
     "exports:run",
     "self:read",
   ]),
-  // ASSUMPTION: payroll_admin can run AND approve payroll (small SMEs rarely have two people
-  // for this). Owners can still restrict later via a "maker-checker" company setting.
+  // Maker-checker (decided by the developer, Dec 2026): payroll_admin prepares the run
+  // (draft → checks → review) but only the owner can approve + lock it.
   payroll_admin: new Set<Permission>([
     "members:read",
     "audit:read",
@@ -54,7 +54,6 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
     "sales:approve",
     "payroll:read",
     "payroll:run",
-    "payroll:approve",
     "exports:run",
     "self:read",
   ]),

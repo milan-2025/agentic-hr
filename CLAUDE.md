@@ -172,6 +172,8 @@ tests/
     inject `companyId` from the session. Never take `companyId` from the client.
 11. RBAC roles: `owner`, `hr_admin`, `payroll_admin`, `manager`, `employee`. Check permissions in every
     server action and route handler, not only in the UI.
+    **Maker-checker for payroll:** `payroll_admin` prepares a run (Draft → Checks → Review), but only
+    the `owner` can approve + lock it (`payroll:approve`).
 12. Sensitive fields (PAN, bank account number, salary details) are **encrypted at rest** (field-level
     encryption). **Never store full Aadhaar numbers**: store masked (last 4 digits) only.
 13. Write to the **audit log** for: rule changes, salary changes, payroll approve/lock, adjustments,
