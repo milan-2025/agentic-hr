@@ -12,6 +12,8 @@ export const PERMISSIONS = [
   "audit:read",
   "employees:read",
   "employees:write",
+  "employees:sensitive", // reveal full PAN / bank account (audited)
+  "org:write", // branches, departments, designations
   "team:read", // a manager's own team
   "attendance:approve",
   "leave:approve",
@@ -36,6 +38,8 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
     "audit:read",
     "employees:read",
     "employees:write",
+    "employees:sensitive",
+    "org:write",
     "team:read",
     "attendance:approve",
     "leave:approve",
@@ -50,6 +54,7 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
     "members:read",
     "audit:read",
     "employees:read",
+    "employees:sensitive",
     "rules:write",
     "sales:approve",
     "payroll:read",

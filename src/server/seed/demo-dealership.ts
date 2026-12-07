@@ -6,14 +6,35 @@ import { Company, Membership, User } from "@/lib/db/models";
 import { withTransaction } from "@/lib/db/transaction";
 import { scoped, type TenantContext } from "@/lib/tenant";
 import { createCompany } from "@/server/services/company";
-import { DEMO_COMPANY, DEMO_EMAIL_DOMAIN, DEMO_PEOPLE, demoEmail } from "./demo-data";
+import { createEmployee } from "@/server/services/employees";
+import { saveOrgItem } from "@/server/services/org";
+import {
+  DEMO_BRANCHES,
+  DEMO_COMPANY,
+  DEMO_DEPARTMENTS,
+  DEMO_DESIGNATIONS,
+  DEMO_EMAIL_DOMAIN,
+  DEMO_PEOPLE,
+  demoDepartment,
+  demoEmail,
+  demoJoiningDate,
+  type DemoPerson,
+} from "./demo-data";
 
 export type SeedResult =
   | { status: "exists"; slug: string }
   | { status: "created"; slug: string; logins: { email: string; role: string; name: string }[] };
 
 /** Every tenant collection that can hold demo-company data (extend as models land). */
-const TENANT_COLLECTIONS = ["memberships", "invites", "auditlogs"] as const;
+const TENANT_COLLECTIONS = [
+  "memberships",
+  "invites",
+  "auditlogs",
+  "branches",
+  "departments",
+  "designations",
+  "employees",
+] as const;
 
 /**
  * Deletes the demo company and everything scoped to it, plus the demo users.
@@ -40,6 +61,61 @@ async function resetDemo(): Promise<void> {
   await db.collection("accounts").deleteMany({ userId: { $in: ids } });
   await db.collection("memberships").deleteMany({ userId: { $in: ids } });
   await db.collection("users").deleteMany({ _id: { $in: ids } });
+}
+
+/**
+ * Branches, departments, designations, then one employee record per demo person, linked to
+ * their login. Managers first, so salespeople can report to their branch manager.
+ */
+async function seedOrgAndEmployees(
+  ctx: TenantContext,
+  users: Map<string, mongoose.Types.ObjectId>,
+): Promise<void> {
+  const branchIds = new Map<string, string>();
+  for (const b of DEMO_BRANCHES) {
+    const { id } = await saveOrgItem(ctx, "branch", {
+      ...b,
+      state: DEMO_COMPANY.state,
+      address: null,
+    });
+    branchIds.set(b.name, id);
+  }
+  const departmentIds = new Map<string, string>();
+  for (const name of DEMO_DEPARTMENTS) {
+    departmentIds.set(name, (await saveOrgItem(ctx, "department", { name })).id);
+  }
+  const designationIds = new Map<string, string>();
+  for (const d of DEMO_DESIGNATIONS) {
+    designationIds.set(d.name, (await saveOrgItem(ctx, "designation", d)).id);
+  }
+
+  const order = (p: DemoPerson) => (p.role === "owner" ? 0 : p.role === "employee" ? 2 : 1);
+  const people = DEMO_PEOPLE.map((p, i) => ({ p, i })).sort((a, b) => order(a.p) - order(b.p));
+  const employeeIds = new Map<string, string>();
+  const ownerHandle = DEMO_PEOPLE.find((p) => p.role === "owner")!.handle;
+  const branchManager = new Map(
+    DEMO_PEOPLE.filter((p) => p.role === "manager").map((p) => [p.branch, p.handle]),
+  );
+
+  for (const { p, i } of people) {
+    const managerHandle =
+      p.role === "owner" ? null : p.role === "employee" ? branchManager.get(p.branch) : ownerHandle;
+    const [firstName, ...rest] = p.name.split(" ");
+    const { id } = await createEmployee(ctx, {
+      firstName: firstName!,
+      lastName: rest.join(" "),
+      workEmail: demoEmail(p),
+      dateOfJoining: demoJoiningDate(i),
+      employmentType: p.designation === "Sales Trainee" ? "probation" : "full_time",
+      status: "active",
+      branchId: branchIds.get(p.branch),
+      departmentId: departmentIds.get(demoDepartment(p)),
+      designationId: designationIds.get(p.designation),
+      managerId: managerHandle ? employeeIds.get(managerHandle) : undefined,
+      userId: users.get(p.handle),
+    });
+    employeeIds.set(p.handle, id);
+  }
 }
 
 export async function seedDemoDealership(opts: {
@@ -82,6 +158,8 @@ export async function seedDemoDealership(opts: {
     userId: ownerId,
     role: "owner",
   };
+  await seedOrgAndEmployees(ctx, users);
+
   await withTransaction(async (session) => {
     const db = scoped(ctx);
     for (const p of DEMO_PEOPLE) {

@@ -9,6 +9,7 @@ import type { Role } from "@/lib/auth/roles";
 export type NavIcon =
   | "dashboard"
   | "employees"
+  | "organisation"
   | "attendance"
   | "leave"
   | "payroll"
@@ -107,6 +108,13 @@ const ADMIN_GROUPS: { label: string; items: ItemDef[] }[] = [
   {
     label: "Company",
     items: [
+      {
+        key: "organisation",
+        label: "Organisation",
+        path: "settings/organisation",
+        icon: "organisation",
+        anyOf: ["org:write"],
+      },
       {
         key: "members",
         label: "Members",

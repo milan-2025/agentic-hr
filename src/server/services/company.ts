@@ -7,6 +7,7 @@ import { Company, Membership } from "@/lib/db/models";
 import { withTransaction } from "@/lib/db/transaction";
 import type { StateCode } from "@/lib/india/states";
 import { scoped, type TenantContext } from "@/lib/tenant";
+import { defaultCodePrefix } from "@/lib/employees/code";
 import { slugify } from "@/lib/tenant/slug";
 import { DomainError } from "@/server/errors";
 
@@ -34,6 +35,7 @@ export async function createCompany(
             state: input.state,
             states: [input.state],
             createdBy: user.id,
+            employeeCode: { prefix: defaultCodePrefix(input.name), nextNumber: 1 },
             plan: {
               tier: "trial",
               trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * 86_400_000),

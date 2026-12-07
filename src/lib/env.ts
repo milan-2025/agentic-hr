@@ -25,6 +25,12 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().default("AgenticHR <no-reply@agentichr.local>"),
   ANTHROPIC_API_KEY: optional,
   AI_MODEL: optional,
+  /** base64 of 32 random bytes; encrypts PAN/bank details. Losing it makes them unreadable. */
+  FIELD_ENCRYPTION_KEY: optional,
+  R2_ACCOUNT_ID: optional,
+  R2_BUCKET: optional,
+  R2_ACCESS_KEY_ID: optional,
+  R2_SECRET_ACCESS_KEY: optional,
 });
 
 export type Env = z.infer<typeof envSchema>;

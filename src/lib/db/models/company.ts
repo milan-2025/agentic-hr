@@ -19,6 +19,11 @@ const companySchema = new Schema(
       payDay: { type: Number, min: 1, max: 31, default: 1 },
       cycle: { type: String, enum: ["monthly"], default: "monthly" },
     },
+    /** Employee codes: `${prefix}-${zero-padded number}`, e.g. DM-0001. */
+    employeeCode: {
+      prefix: { type: String, trim: true, uppercase: true, maxlength: 6, default: "EMP" },
+      nextNumber: { type: Number, min: 1, default: 1 },
+    },
     plan: {
       tier: { type: String, enum: ["trial", "starter", "growth", "enterprise"], default: "trial" },
       trialEndsAt: { type: Date, default: null },

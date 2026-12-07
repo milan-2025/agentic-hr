@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { AuditLog, Company, Membership, User } from "@/lib/db/models";
+import { AuditLog, Branch, Company, Employee, Membership, User } from "@/lib/db/models";
 import { DEMO_COMPANY, DEMO_PEOPLE, demoEmail } from "@/server/seed/demo-data";
 import { seedDemoDealership } from "@/server/seed/demo-dealership";
 import { checkCredentials } from "@/server/services/auth";
@@ -36,9 +36,29 @@ describe("seedDemoDealership", () => {
     const members = await Membership.find({ companyId: company!._id }).lean();
     expect(members).toHaveLength(25);
     expect(members.filter((m) => m.role === "owner")).toHaveLength(1);
-    // Every non-owner join is audited, plus company.created.
-    expect(await AuditLog.countDocuments({ companyId: company!._id })).toBe(25);
+    // company.created + 24 member.joined + 13 org items + 25 employee.created
+    expect(await AuditLog.countDocuments({ companyId: company!._id })).toBe(1 + 24 + 13 + 25);
     expect((await checkCredentials("hr@demo-motors.test", "pw-123456")).ok).toBe(true);
+  });
+
+  it("creates an employee record per person, linked to their login, with managers", async () => {
+    await seedDemoDealership({ password: "pw-123456" });
+    const company = await Company.findOne({ slug: DEMO_COMPANY.slug }).lean();
+    const companyId = company!._id;
+    expect(await Branch.countDocuments({ companyId })).toBe(2);
+    const employees = await Employee.find({ companyId }).lean();
+    expect(employees).toHaveLength(25);
+    expect(employees.every((e) => e.userId)).toBe(true);
+    expect(new Set(employees.map((e) => e.employeeCode)).size).toBe(25);
+    expect(employees.map((e) => e.employeeCode)).toContain("DM-0001");
+
+    const byEmail = new Map(employees.map((e) => [e.workEmail, e]));
+    const aman = byEmail.get("aman@demo-motors.test")!; // Ludhiana salesperson
+    const gurpreet = byEmail.get("gurpreet@demo-motors.test")!; // Ludhiana manager
+    const owner = byEmail.get("owner@demo-motors.test")!;
+    expect(String(aman.managerId)).toBe(String(gurpreet._id));
+    expect(String(gurpreet.managerId)).toBe(String(owner._id));
+    expect(owner.managerId).toBeNull();
   });
 
   it("is a no-op when the demo company already exists", async () => {

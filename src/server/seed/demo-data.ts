@@ -3,7 +3,7 @@ import type { StateCode } from "@/lib/india/states";
 
 /**
  * Demo dealership used by `pnpm seed`. Pure data, extended phase by phase:
- *   Phase 1 → branches, departments, designations, employee records for these people
+ *   Phase 1 → branches, departments, designations, employee records for these people ✓
  *   Phase 3 → salary plans;  Phase 4 → products + 6 months of sales;  Phase 5 → snapshots
  * Emails use the reserved `.test` TLD, so nothing is ever delivered to a real inbox.
  */
@@ -20,10 +20,49 @@ export type DemoPerson = {
   /** Local part of the email; full email is `${handle}@${DEMO_EMAIL_DOMAIN}`. */
   handle: string;
   role: Role;
-  /** Informational until Phase 1 adds branches/designations. */
-  branch: "Ludhiana" | "Jalandhar";
+  branch: DemoBranch;
   designation: string;
 };
+
+export type DemoBranch = "Ludhiana" | "Jalandhar";
+
+export const DEMO_BRANCHES: {
+  name: DemoBranch;
+  code: string;
+  city: string;
+  isHeadOffice: boolean;
+}[] = [
+  { name: "Ludhiana", code: "LDH", city: "Ludhiana", isHeadOffice: true },
+  { name: "Jalandhar", code: "JAL", city: "Jalandhar", isHeadOffice: false },
+];
+
+export const DEMO_DESIGNATIONS: { name: string; isSalesRole: boolean }[] = [
+  { name: "Managing Director", isSalesRole: false },
+  { name: "HR Manager", isSalesRole: false },
+  { name: "Accounts & Payroll", isSalesRole: false },
+  { name: "Showroom Manager", isSalesRole: true },
+  { name: "Senior Sales Executive", isSalesRole: true },
+  { name: "Sales Executive", isSalesRole: true },
+  { name: "Sales Trainee", isSalesRole: true },
+];
+
+export const DEMO_DEPARTMENTS = ["Management", "HR & Admin", "Accounts", "Sales"] as const;
+
+export function demoDepartment(p: DemoPerson): (typeof DEMO_DEPARTMENTS)[number] {
+  if (p.role === "owner") return "Management";
+  if (p.role === "hr_admin") return "HR & Admin";
+  if (p.role === "payroll_admin") return "Accounts";
+  return "Sales";
+}
+
+/** Deterministic joining dates (2016–2025) so the demo looks lived-in. */
+export function demoJoiningDate(index: number): string {
+  if (index === 0) return "2015-04-01";
+  const year = 2016 + ((index * 3) % 10);
+  const month = ((index * 5) % 12) + 1;
+  const day = ((index * 7) % 27) + 1;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
 
 export const DEMO_PEOPLE: DemoPerson[] = [
   {

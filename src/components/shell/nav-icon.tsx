@@ -1,5 +1,6 @@
 import {
   Briefcase,
+  Building2,
   CalendarCheck,
   House,
   LayoutDashboard,
@@ -19,6 +20,7 @@ import type { NavIcon as NavIconKey } from "@/lib/nav";
 const ICONS: Record<NavIconKey, LucideIcon> = {
   dashboard: LayoutDashboard,
   employees: Users,
+  organisation: Building2,
   attendance: CalendarCheck,
   leave: Plane,
   payroll: Wallet,
