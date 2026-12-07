@@ -9,16 +9,19 @@ export class AuditLogImmutableError extends Error {
 }
 
 /** Append-only audit trail (CLAUDE.md §6 rule 13). */
-const auditLogSchema = new Schema({
-  ...tenantFields,
-  actorUserId: { type: Schema.Types.ObjectId, ref: "User", default: null },
-  action: { type: String, required: true },
-  entityType: { type: String, required: true },
-  entityId: { type: String, default: null },
-  before: { type: Schema.Types.Mixed, default: null },
-  after: { type: Schema.Types.Mixed, default: null },
-  meta: { type: Schema.Types.Mixed, default: null },
-});
+const auditLogSchema = new Schema(
+  {
+    ...tenantFields,
+    actorUserId: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    action: { type: String, required: true },
+    entityType: { type: String, required: true },
+    entityId: { type: String, default: null },
+    before: { type: Schema.Types.Mixed, default: null },
+    after: { type: Schema.Types.Mixed, default: null },
+    meta: { type: Schema.Types.Mixed, default: null },
+  },
+  { timestamps: true },
+);
 auditLogSchema.plugin(tenantPlugin);
 auditLogSchema.index({ companyId: 1, createdAt: -1 });
 auditLogSchema.index({ companyId: 1, entityType: 1, entityId: 1 });
