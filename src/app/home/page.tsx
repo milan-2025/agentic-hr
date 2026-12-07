@@ -9,6 +9,7 @@ import { Logo } from "@/components/shared/logo";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { requireUser } from "@/lib/auth/session";
+import { buildNav } from "@/lib/nav";
 import { listMyCompanies } from "@/server/services/company";
 import { listInvitesForEmail } from "@/server/services/members";
 
@@ -26,7 +27,7 @@ export default async function HomePage() {
   ]);
   if (invites.length === 0) {
     if (companies.length === 0) redirect("/onboarding");
-    if (companies.length === 1) redirect(`/${companies[0]!.slug}/dashboard`);
+    if (companies.length === 1) redirect(buildNav(companies[0]!.role, companies[0]!.slug).homeHref);
   }
 
   return (
@@ -68,7 +69,7 @@ export default async function HomePage() {
               {companies.map((c) => (
                 <StaggerItem key={c.slug}>
                   <Link
-                    href={`/${c.slug}/dashboard`}
+                    href={buildNav(c.role, c.slug).homeHref}
                     className="group flex min-h-16 items-center gap-3 rounded-2xl border bg-card p-4 transition-colors hover:bg-accent"
                   >
                     <span className="grid size-10 place-items-center rounded-xl bg-secondary">

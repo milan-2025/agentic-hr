@@ -1,32 +1,52 @@
-import Link from "next/link";
-import { SignOutButton } from "@/components/auth/sign-out-button";
-import { Logo } from "@/components/shared/logo";
-import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { cookies } from "next/headers";
+import { BottomTabs } from "@/components/shell/bottom-tabs";
+import { MobileTopBar } from "@/components/shell/mobile-top-bar";
+import { SIDEBAR_COOKIE } from "@/components/shell/prefs";
+import { Sidebar } from "@/components/shell/sidebar";
 import { requireMember } from "@/lib/auth/guards";
+import { requireUser } from "@/lib/auth/session";
+import { buildNav } from "@/lib/nav";
+import { cn } from "@/lib/utils";
+import { listMyCompanies } from "@/server/services/company";
 
-/** Temporary layout; step 6 replaces this with the full app shell (sidebar/drawer/tabs). */
+/**
+ * App shell for everything under /<companySlug>:
+ * desktop → collapsible sidebar; mobile → top bar + drawer (admins) or bottom tabs (employees).
+ */
 export default async function CompanyLayout({ children, params }: LayoutProps<"/[companySlug]">) {
   const { companySlug } = await params;
   const ctx = await requireMember(companySlug);
+  const [user, companies, cookieStore] = await Promise.all([
+    requireUser(),
+    listMyCompanies(ctx.userId),
+    cookies(),
+  ]);
+  const nav = buildNav(ctx.role, ctx.companySlug);
+  const company = { slug: ctx.companySlug, name: ctx.companyName, role: ctx.role };
+  const shellUser = { name: user.name, email: user.email };
+
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="flex flex-wrap items-center gap-x-3 border-b px-4 py-2">
-        <Logo href={`/${ctx.companySlug}/dashboard`} />
-        <span className="hidden truncate text-sm text-muted-foreground sm:inline">
-          {ctx.companyName}
-        </span>
-        <nav className="ml-auto flex items-center gap-1 text-sm">
-          <Link className="px-2 py-3" href={`/${ctx.companySlug}/dashboard`}>
-            Dashboard
-          </Link>
-          <Link className="px-2 py-3" href={`/${ctx.companySlug}/settings/members`}>
-            Members
-          </Link>
-          <ThemeToggle />
-          <SignOutButton variant="ghost" />
-        </nav>
-      </header>
-      <main className="flex-1 px-4 py-6 sm:px-6">{children}</main>
+    <div className="flex min-h-dvh">
+      <Sidebar
+        nav={nav}
+        company={company}
+        companies={companies}
+        user={shellUser}
+        defaultCollapsed={cookieStore.get(SIDEBAR_COOKIE)?.value === "collapsed"}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <MobileTopBar nav={nav} company={company} companies={companies} user={shellUser} />
+        <main
+          id="main"
+          className={cn(
+            "flex flex-1 flex-col px-4 pt-5 pb-8 sm:px-6 lg:px-10 lg:pt-8",
+            nav.mode === "employee" && "pb-28 lg:pb-8",
+          )}
+        >
+          {children}
+        </main>
+      </div>
+      <BottomTabs nav={nav} />
     </div>
   );
 }

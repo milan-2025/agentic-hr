@@ -189,6 +189,15 @@
   animation: ahr-fade-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: var(--ahr-delay, 0s);
 }
+/* Progress bars: grow from 0 to their inline scaleX (transform-only). */
+@keyframes ahr-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+.ahr-grow-x {
+  animation: ahr-grow-x 700ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+}
 .ahr-stagger-item {
   --ahr-y: 10px;
   animation-delay: calc(0.04s + var(--ahr-i, 0) * var(--ahr-stagger, 0.05s));
