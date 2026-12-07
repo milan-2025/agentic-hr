@@ -60,7 +60,7 @@ The developer is not from HR. Use these meanings, and explain HR terms simply in
 
 - **Framework:** Next.js (latest stable, App Router), TypeScript strict mode, React Server Components by default
 - **Database:** MongoDB (Atlas, replica set, so multi-document transactions work) with **Mongoose**
-- **Auth:** Auth.js (NextAuth v5)
+- **Auth:** NextAuth v4 (`next-auth@4`; chosen over v5 beta), no DB adapter: users/accounts are our own Mongoose models
   - Email + password (Credentials provider), passwords hashed with **argon2** (or bcrypt cost ≥ 12)
   - "Continue with Google" (Google provider)
   - MongoDB adapter for users/accounts; **JWT session strategy** (required with Credentials)
@@ -117,7 +117,7 @@ src/
       rules/                # salary + commission rule builder & simulator
       recruitment/
       settings/
-    (employee)/me/          # employee self-service (mobile-first)
+      me/                   # employee self-service (mobile-first), tenant-scoped like the rest
     api/                    # route handlers: webhooks, file uploads, external integrations
   components/
     ui/                     # shadcn components
@@ -358,14 +358,14 @@ Work one phase at a time. For each feature: plan (Claude Code plan mode) → wri
 logic first → build → `pnpm typecheck && pnpm lint && pnpm test && pnpm build` → tick the box.
 
 ### Phase 0: Foundation  ⏱ ~1 week
-- [ ] Next.js + TS + Tailwind + shadcn/ui + Motion setup, ESLint/Prettier, pnpm scripts
-- [ ] MongoDB connection (Mongoose, cached for serverless), base model plugin (companyId, timestamps)
-- [ ] Auth.js: email/password (argon2), Google sign-in, email verification, forgot password
-- [ ] Company signup flow (create company → become owner), invite members by email
-- [ ] RBAC + tenant helpers + audit log
-- [ ] Design system: colors, typography, dark/light, motion wrappers (FadeIn, Stagger, CountUp, PageTransition)
-- [ ] App shell: sidebar (desktop), drawer + bottom tabs (mobile), animated page transitions
-- [ ] Seed script with a demo dealership
+- [x] Next.js + TS + Tailwind + shadcn/ui + Motion setup, ESLint/Prettier, pnpm scripts
+- [x] MongoDB connection (Mongoose, cached for serverless), base model plugin (companyId, timestamps)
+- [x] Auth.js: email/password (argon2), Google sign-in, email verification, forgot password
+- [x] Company signup flow (create company → become owner), invite members by email
+- [x] RBAC + tenant helpers + audit log
+- [x] Design system: colors, typography, dark/light, motion wrappers (FadeIn, Stagger, CountUp, PageTransition)
+- [x] App shell: sidebar (desktop), drawer + bottom tabs (mobile), animated page transitions
+- [x] Seed script with a demo dealership
 
 ### Phase 1: Core HR  ⏱ ~1 week
 - [ ] Branches, departments, designations

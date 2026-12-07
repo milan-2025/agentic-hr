@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   // Everything in the product is per-user/per-company and must be fresh, so we use
   // plain dynamic rendering instead of Cache Components for now.
   poweredByHeader: false,
+  // Dev-only badge; bottom-left would cover the collapsed sidebar's expand button.
+  devIndicators: { position: "bottom-right" },
   serverExternalPackages: ["@node-rs/argon2", "mongoose"],
   turbopack: {
     rules: {
