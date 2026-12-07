@@ -17,6 +17,10 @@ export const RATE_LIMITS = {
   passwordReset: { limit: 5, windowMs: 60 * 60 * 1000 },
   verifyEmail: { limit: 5, windowMs: 60 * 60 * 1000 },
   invite: { limit: 50, windowMs: 60 * 60 * 1000 },
+  /** Public onboarding-link requests (page actions, uploads) per IP. */
+  onboarding: { limit: 200, windowMs: 60 * 60 * 1000 },
+  /** Signed upload URLs handed out per company (HR side). */
+  upload: { limit: 300, windowMs: 60 * 60 * 1000 },
 } satisfies Record<string, RateLimitRule>;
 
 export type RateLimitBucket = keyof typeof RATE_LIMITS;

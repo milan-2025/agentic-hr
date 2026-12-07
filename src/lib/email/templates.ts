@@ -83,3 +83,21 @@ export function inviteMessage(
     text: `${inviterName} invited you to join ${companyName} on AgenticHR as ${roleLabel}.\nAccept (valid 7 days): ${url}\n`,
   };
 }
+
+export function onboardingMessage(
+  to: string,
+  firstName: string,
+  companyName: string,
+  url: string,
+): EmailMessage {
+  return {
+    to,
+    subject: `${companyName}: please fill in your joining details`,
+    html: layout(
+      `Welcome to ${companyName}`,
+      `<p>Hi ${esc(firstName)}, please fill in your personal, bank and tax details and upload your documents for HR. It takes about 10 minutes and works on your phone. The link works for 7 days.</p>`,
+      { label: "Fill in my details", url },
+    ),
+    text: `Hi ${firstName},\n\nWelcome to ${companyName}. Please fill in your joining details (link valid for 7 days):\n${url}\n`,
+  };
+}

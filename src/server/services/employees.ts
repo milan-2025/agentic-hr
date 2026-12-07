@@ -354,19 +354,23 @@ export async function updateEmployeePersonal(
   });
 }
 
-async function assertPanUnique(
-  ctx: TenantContext,
+/** Throws if another employee of this company already has this PAN. */
+export async function assertPanUnique(
+  ctx: Pick<TenantContext, "companyId">,
   pan: string,
   selfId: Types.ObjectId | null,
-  session: ClientSession,
+  session?: ClientSession,
 ): Promise<void> {
   const hash = blindIndex(fieldKeys(), INDEX_SCOPE.pan, pan);
-  const other = await scoped(ctx)
-    .findOne(
-      Employee,
-      { "statutory.pan.hash": hash, ...(selfId ? { _id: { $ne: selfId } } : {}) },
-      { session },
-    )
+  const other = await Employee.findOne(
+    {
+      companyId: ctx.companyId,
+      "statutory.pan.hash": hash,
+      ...(selfId ? { _id: { $ne: selfId } } : {}),
+    },
+    null,
+    { session },
+  )
     .select("employeeCode firstName lastName")
     .lean();
   if (other) {

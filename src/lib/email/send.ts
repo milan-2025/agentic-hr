@@ -13,6 +13,24 @@ export function parseSender(from: string): { name?: string; email: string } {
 }
 
 /**
+ * Reserved domains that can never receive mail (RFC 2606/6761), e.g. the demo company's
+ * `@demo-motors.test` people. Sending would only bounce and hurt the sender reputation.
+ */
+export function isUndeliverable(address: string): boolean {
+  const domain = address.split("@").pop()?.toLowerCase() ?? "";
+  return (
+    /(^|\.)(test|example|invalid|localhost)$/.test(domain) ||
+    /^example\.(com|net|org)$/.test(domain)
+  );
+}
+
+function printEmail(msg: EmailMessage, reason: string): void {
+  console.info(
+    `\n──── 📧 EMAIL NOT SENT (${reason}) ────\nTo: ${msg.to}\nSubject: ${msg.subject}\n\n${msg.text}\n──────────────────────────────────────────\n`,
+  );
+}
+
+/**
  * Sends transactional email via Brevo. Without BREVO_API_KEY (dev/test only; production
  * throws), the email is printed to the server console so flows can be tested locally.
  * The sender (EMAIL_FROM) must be a verified sender or domain in your Brevo account.
@@ -23,11 +41,9 @@ export async function sendEmail(msg: EmailMessage): Promise<void> {
     if (e.NODE_ENV === "production") {
       throw new Error("BREVO_API_KEY is required to send email in production.");
     }
-    console.info(
-      `\n──── 📧 DEV EMAIL (no BREVO_API_KEY) ────\nTo: ${msg.to}\nSubject: ${msg.subject}\n\n${msg.text}\n──────────────────────────────────────────\n`,
-    );
-    return;
+    return printEmail(msg, "no BREVO_API_KEY");
   }
+  if (isUndeliverable(msg.to)) return printEmail(msg, "reserved test domain");
 
   const res = await fetch(BREVO_ENDPOINT, {
     method: "POST",

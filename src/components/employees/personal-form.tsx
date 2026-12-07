@@ -19,7 +19,7 @@ function sameAddress(a: Address, b: Address): boolean {
   return Boolean(a?.line1) && norm(a) === norm(b);
 }
 
-function AddressFields({
+export function AddressFields({
   prefix,
   value,
   errors,

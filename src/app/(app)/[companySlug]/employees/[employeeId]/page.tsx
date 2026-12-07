@@ -1,13 +1,16 @@
-import { ArrowLeft, FileText, KeyRound, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, KeyRound, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DocumentsPanel } from "@/components/documents/documents-panel";
+import { OnboardingCard } from "@/components/employees/onboarding-card";
 import { Field, ProfileCard, ProfileTabs } from "@/components/employees/profile-parts";
 import { RevealValue } from "@/components/employees/reveal-value";
 import { EmployeeStatusBadge } from "@/components/employees/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { requireMember } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/rbac";
+import { DOCUMENT_TYPES } from "@/lib/documents/rules";
 import { EMPLOYMENT_TYPE_LABELS, GENDER_LABELS } from "@/lib/employees/constants";
 import { formatDate, formatIsoDate } from "@/lib/format";
 import { INDIAN_STATES } from "@/lib/india/states";
@@ -17,6 +20,8 @@ import {
   getEmployeeProfile,
   type EmployeeProfile,
 } from "@/server/services/employee-queries";
+import { listDocuments } from "@/server/services/documents";
+import { onboardingStatus } from "@/server/services/onboarding";
 
 export const metadata: Metadata = { title: "Employee" };
 
@@ -40,6 +45,11 @@ function formatAddress(a: Address): string | null {
 const ACTION_LABELS: Record<string, string> = {
   "employee.created": "Added the employee",
   "employee.updated": "Updated details",
+  "employee.verified": "Verified the employee's details",
+  "onboarding.link_sent": "Sent an onboarding link",
+  "onboarding.submitted": "Submitted their details through the onboarding link",
+  "document.uploaded": "Uploaded a document",
+  "document.deleted": "Removed a document",
 };
 const SECTION_LABELS: Record<string, string> = {
   job: "job details",
@@ -65,7 +75,12 @@ export default async function EmployeeProfilePage({
   const canEdit = can(ctx.role, "employees:write");
   const canReveal = can(ctx.role, "employees:sensitive");
   const edit = (section: string) => (canEdit ? `${base}/edit/${section}` : undefined);
-  const activity = tab === "activity" ? await employeeActivity(ctx, e.id) : [];
+  const [activity, onboarding, documents] = await Promise.all([
+    tab === "activity" ? employeeActivity(ctx, e.id) : [],
+    e.access === "full" ? onboardingStatus(ctx, e.id) : null,
+    tab === "documents" ? listDocuments(ctx.companyId, e.id) : [],
+  ]);
+  const docTarget = { companySlug: ctx.companySlug, employeeId: e.id };
 
   return (
     <div className="mx-auto grid w-full max-w-4xl gap-5">
@@ -99,6 +114,19 @@ export default async function EmployeeProfilePage({
           </div>
         </div>
       </header>
+
+      {onboarding?.state === "submitted" && tab !== "documents" && canEdit ? (
+        <Link
+          href={`${base}?tab=documents`}
+          className="flex min-h-11 items-center gap-3 rounded-2xl border border-review/50 bg-review/10 p-3 text-sm hover:bg-review/15"
+        >
+          <ClipboardCheck className="size-4 shrink-0 text-review" />
+          <span>
+            <span className="font-medium">{e.firstName} sent their details.</span>{" "}
+            <span className="text-muted-foreground">Check them and mark verified →</span>
+          </span>
+        </Link>
+      ) : null}
 
       <ProfileTabs
         active={tab}
@@ -293,14 +321,42 @@ export default async function EmployeeProfilePage({
         ) : null}
 
         {tab === "documents" ? (
-          <div className="grid place-items-center gap-2 rounded-2xl border border-dashed p-10 text-center">
-            <FileText className="size-8 text-muted-foreground" />
-            <p className="font-medium">Documents are coming next</p>
-            <p className="max-w-sm text-sm text-muted-foreground">
-              Offer letters, ID proofs and certificates will be uploaded here, by HR or by the
-              employee through their onboarding link.
-            </p>
-          </div>
+          <>
+            {canEdit && onboarding ? (
+              <OnboardingCard
+                companySlug={ctx.companySlug}
+                companyName={ctx.companyName}
+                employeeId={e.id}
+                firstName={e.firstName}
+                phone={e.phone}
+                state={onboarding.state}
+                submittedOn={onboarding.submittedAt ? formatDate(onboarding.submittedAt) : null}
+                verifiedOn={onboarding.verifiedAt ? formatDate(onboarding.verifiedAt) : null}
+                lastLink={
+                  onboarding.lastLink
+                    ? {
+                        sentTo: onboarding.lastLink.sentTo,
+                        expiresOn: formatDate(onboarding.lastLink.expiresAt),
+                        live: onboarding.lastLink.live,
+                      }
+                    : null
+                }
+              />
+            ) : null}
+            <DocumentsPanel
+              initial={documents.map((d) => ({
+                ...d,
+                uploadedAt: d.uploadedAt ? formatDate(d.uploadedAt) : null,
+              }))}
+              target={docTarget}
+              types={DOCUMENT_TYPES}
+              defaultType="offer_letter"
+              viewHref={`${base}/documents`}
+              deletable={canEdit ? "all" : "none"}
+              canUpload={canEdit}
+              variant="hr"
+            />
+          </>
         ) : null}
 
         {tab === "activity" ? (

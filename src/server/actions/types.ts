@@ -16,6 +16,19 @@ export function fieldErrorState(
   return { status: "error", message, fieldErrors: z.flattenError(error).fieldErrors };
 }
 
+/** Like fieldErrorState, but nested issues are keyed by their full path ("bank.ifsc"). */
+export function pathErrorState(
+  error: z.ZodError,
+  message = "Please fix the highlighted fields.",
+): ActionState {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const issue of error.issues) {
+    const key = issue.path.map(String).join(".") || "_form";
+    (fieldErrors[key] ??= []).push(issue.message);
+  }
+  return { status: "error", message, fieldErrors };
+}
+
 export function errorState(message: string): ActionState {
   return { status: "error", message };
 }

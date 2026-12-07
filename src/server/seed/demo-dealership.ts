@@ -4,6 +4,7 @@ import { writeAudit } from "@/lib/audit";
 import { hashPassword } from "@/lib/auth/password";
 import { Company, Membership, User } from "@/lib/db/models";
 import { withTransaction } from "@/lib/db/transaction";
+import { storage } from "@/lib/storage";
 import { scoped, type TenantContext } from "@/lib/tenant";
 import { createCompany } from "@/server/services/company";
 import { createEmployee } from "@/server/services/employees";
@@ -34,6 +35,8 @@ const TENANT_COLLECTIONS = [
   "departments",
   "designations",
   "employees",
+  "documents",
+  "onboardinglinks",
 ] as const;
 
 /**
@@ -46,6 +49,12 @@ async function resetDemo(): Promise<void> {
   if (!db) throw new Error("Not connected");
   const company = await Company.findOne({ slug: DEMO_COMPANY.slug }).lean();
   if (company) {
+    // Uploaded files first (R2 or ./.uploads), so a reset leaves no orphaned objects.
+    const files = await db
+      .collection("documents")
+      .find({ companyId: company._id }, { projection: { storageKey: 1 } })
+      .toArray();
+    for (const f of files) await storage().remove(String(f.storageKey));
     for (const c of TENANT_COLLECTIONS) {
       await db.collection(c).deleteMany({ companyId: company._id });
     }

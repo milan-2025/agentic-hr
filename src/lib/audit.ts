@@ -1,6 +1,6 @@
-import type { ClientSession } from "mongoose";
+import type { ClientSession, Types } from "mongoose";
 import { AuditLog } from "@/lib/db/models/audit-log";
-import { scoped, type TenantContext } from "@/lib/tenant";
+import type { TenantContext } from "@/lib/tenant";
 
 /**
  * Actions that MUST be audited (CLAUDE.md §6 rule 13). Extend as features land.
@@ -21,6 +21,12 @@ export const AUDIT_ACTIONS = [
   "employee.created",
   "employee.updated",
   "employee.sensitive_viewed",
+  "employee.verified",
+  "onboarding.link_sent",
+  "onboarding.link_revoked",
+  "onboarding.submitted",
+  "document.uploaded",
+  "document.deleted",
   "rule.created",
   "rule.updated",
   "salary.changed",
@@ -46,17 +52,29 @@ export async function writeAudit(
   entry: AuditEntry,
   opts: { session?: ClientSession } = {},
 ): Promise<void> {
-  await scoped(ctx).create(
-    AuditLog,
-    {
-      actorUserId: ctx.userId,
-      action: entry.action,
-      entityType: entry.entityType,
-      entityId: entry.entityId ?? null,
-      before: entry.before ?? null,
-      after: entry.after ?? null,
-      meta: entry.meta ?? null,
-    },
-    opts,
-  );
+  await appendAudit(ctx.companyId, ctx.userId, entry, opts);
+}
+
+/**
+ * Lower level: audit an action that has no logged-in member behind it (e.g. an employee
+ * filling in their onboarding link). `actorUserId` null = not a user; say who in `meta.via`.
+ */
+export async function appendAudit(
+  companyId: Types.ObjectId,
+  actorUserId: Types.ObjectId | null,
+  entry: AuditEntry,
+  opts: { session?: ClientSession } = {},
+): Promise<void> {
+  const row = new AuditLog({
+    companyId,
+    createdBy: actorUserId,
+    actorUserId,
+    action: entry.action,
+    entityType: entry.entityType,
+    entityId: entry.entityId ?? null,
+    before: entry.before ?? null,
+    after: entry.after ?? null,
+    meta: entry.meta ?? null,
+  });
+  await row.save({ session: opts.session });
 }

@@ -79,15 +79,17 @@ export function FormActions({
   cancelHref,
   submitLabel,
 }: {
-  cancelHref: string;
+  cancelHref?: string;
   submitLabel: string;
 }) {
   return (
     <div className="pb-safe sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" asChild>
-          <Link href={cancelHref}>Cancel</Link>
-        </Button>
+        {cancelHref ? (
+          <Button variant="ghost" asChild>
+            <Link href={cancelHref}>Cancel</Link>
+          </Button>
+        ) : null}
         <SubmitButton className="flex-1 sm:flex-none">{submitLabel}</SubmitButton>
       </div>
     </div>

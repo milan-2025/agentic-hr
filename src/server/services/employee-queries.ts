@@ -402,7 +402,10 @@ export async function employeeActivity(ctx: TenantContext, id: string): Promise<
     .sort({ createdAt: -1 })
     .limit(50)
     .lean();
-  const actorIds = [...new Set(rows.map((r) => String(r.actorUserId)))];
+  // Null actor = done by the employee through their onboarding link (no login).
+  const actorIds = [
+    ...new Set(rows.flatMap((r) => (r.actorUserId ? [String(r.actorUserId)] : []))),
+  ];
   const users = await User.find({ _id: { $in: actorIds } })
     .select("name")
     .lean();
@@ -410,7 +413,11 @@ export async function employeeActivity(ctx: TenantContext, id: string): Promise<
   return rows.map((r) => ({
     id: String(r._id),
     action: r.action,
-    actorName: names.get(String(r.actorUserId)) ?? "Someone",
+    actorName: r.actorUserId
+      ? (names.get(String(r.actorUserId)) ?? "Someone")
+      : (r.meta as { via?: string } | null)?.via === "onboarding_link"
+        ? "The employee"
+        : "System",
     at: r.createdAt as Date,
     meta: (r.meta as Record<string, unknown> | null) ?? null,
   }));
