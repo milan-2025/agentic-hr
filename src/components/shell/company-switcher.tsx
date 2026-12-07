@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ROLE_LABELS, type Role } from "@/lib/auth/roles";
 import { initials } from "@/lib/initials";
+import { showCreateInSwitcher } from "@/lib/create-company-prompt";
 import { buildNav } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
@@ -63,12 +64,16 @@ export function CompanySwitcher({
             </Link>
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="min-h-11">
-          <Link href="/onboarding">
-            <Plus className="size-4" /> Create a company
-          </Link>
-        </DropdownMenuItem>
+        {showCreateInSwitcher(companies.map((c) => c.role)) ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="min-h-11">
+              <Link href="/onboarding">
+                <Plus className="size-4" /> Create a company
+              </Link>
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

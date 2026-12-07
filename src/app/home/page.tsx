@@ -8,6 +8,7 @@ import { Stagger, StaggerItem } from "@/components/motion";
 import { Logo } from "@/components/shared/logo";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABELS } from "@/lib/auth/roles";
+import { createCompanyPrompt } from "@/lib/create-company-prompt";
 import { requireUser } from "@/lib/auth/session";
 import { buildNav } from "@/lib/nav";
 import { listMyCompanies } from "@/server/services/company";
@@ -29,6 +30,11 @@ export default async function HomePage() {
     if (companies.length === 0) redirect("/onboarding");
     if (companies.length === 1) redirect(buildNav(companies[0]!.role, companies[0]!.slug).homeHref);
   }
+
+  const prompt = createCompanyPrompt({
+    hasPendingInvites: invites.length > 0,
+    roles: companies.map((c) => c.role),
+  });
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col px-4 py-4">
@@ -87,12 +93,23 @@ export default async function HomePage() {
           </section>
         ) : null}
 
-        <Button variant="outline" className="mt-4 w-full" asChild>
-          <Link href="/onboarding">
-            <Plus />{" "}
-            {companies.length > 0 ? "Create another company" : "Create my own company instead"}
-          </Link>
-        </Button>
+        {prompt === "primary" ? (
+          <Button variant="outline" className="mt-4 w-full" asChild>
+            <Link href="/onboarding">
+              <Plus /> {companies.length > 0 ? "Create another company" : "Create a company"}
+            </Link>
+          </Button>
+        ) : (
+          <p className="mt-10 text-center text-xs text-muted-foreground">
+            Setting up a new business?{" "}
+            <Link
+              href="/onboarding"
+              className="inline-block py-2 underline underline-offset-4 hover:text-foreground"
+            >
+              Create a company
+            </Link>
+          </p>
+        )}
       </main>
     </div>
   );

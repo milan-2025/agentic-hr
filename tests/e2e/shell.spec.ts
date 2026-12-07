@@ -25,6 +25,12 @@ test.describe("admin shell", () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test("company switcher offers Create a company to admins", async ({ page }) => {
+    test.skip(!isDesktop(page), "switcher lives in the desktop sidebar");
+    await page.getByRole("button", { name: /Switch company/ }).click();
+    await expect(page.getByRole("menuitem", { name: "Create a company" })).toBeVisible();
+  });
+
   test("desktop sidebar collapse is remembered after reload", async ({ page }) => {
     test.skip(!isDesktop(page), "sidebar is desktop-only");
     await page.getByRole("button", { name: "Collapse sidebar" }).click();
@@ -50,6 +56,13 @@ test.describe("employee self-service", () => {
     await page.waitForURL(`**/${DEMO_SLUG}/me/payslips`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expectNoHorizontalOverflow(page);
+  });
+
+  test("company switcher does not offer Create a company", async ({ page }) => {
+    test.skip(!isDesktop(page), "switcher lives in the desktop sidebar");
+    await page.getByRole("button", { name: /Switch company/ }).click();
+    await expect(page.getByRole("menuitem", { name: /Demo Motors/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Create a company" })).toHaveCount(0);
   });
 
   test("cannot open admin payroll", async ({ page }) => {
