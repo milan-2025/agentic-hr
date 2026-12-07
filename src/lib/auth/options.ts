@@ -5,9 +5,8 @@ import GoogleProvider, { type GoogleProfile } from "next-auth/providers/google";
 import { z } from "zod";
 import { env, googleEnabled } from "@/lib/env";
 import { connectDb } from "@/lib/db/connect";
-import { rateLimit } from "@/lib/rate-limit";
 import {
-  checkCredentials,
+  attemptPasswordLogin,
   resolveGoogleUser,
   userIdForGoogleAccount,
 } from "@/server/services/auth";
@@ -43,14 +42,9 @@ export function getAuthOptions(): NextAuthOptions {
         await connectDb();
         const fwd = req.headers?.["x-forwarded-for"];
         const ip = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(",")[0]?.trim() ?? "unknown";
-        const [byEmail, byIp] = await Promise.all([
-          rateLimit("login", `email:${email}`),
-          rateLimit("login", `ip:${ip}`),
-        ]);
-        if (!byEmail || !byIp) throw new Error(AUTH_ERRORS.RateLimited);
-
-        const res = await checkCredentials(email, password);
+        const res = await attemptPasswordLogin(email, password, ip);
         if (res.ok) return res.user;
+        if (res.reason === "rate_limited") throw new Error(AUTH_ERRORS.RateLimited);
         if (res.reason === "unverified") throw new Error(AUTH_ERRORS.EmailNotVerified);
         if (res.reason === "disabled") throw new Error(AUTH_ERRORS.AccountDisabled);
         return null; // → "CredentialsSignin"

@@ -11,6 +11,7 @@ import {
   verifyEmailMessage,
 } from "@/lib/email/templates";
 import { env } from "@/lib/env";
+import { isRateLimited, recordAttempt } from "@/lib/rate-limit";
 
 function appUrl(path: string): string {
   return new URL(path, env().NEXTAUTH_URL).toString();
@@ -74,6 +75,33 @@ export async function checkCredentials(
     ok: true,
     user: { id: String(user._id), email: user.email, name: user.name, image: user.image ?? null },
   };
+}
+
+export type LoginResult = CredentialsResult | { ok: false; reason: "rate_limited" };
+
+/**
+ * Password login with brute-force protection. Only FAILED attempts (wrong email/password)
+ * count toward the limits, so a showroom full of staff on one office IP can log in freely.
+ */
+export async function attemptPasswordLogin(
+  email: string,
+  password: string,
+  ip: string,
+): Promise<LoginResult> {
+  await connectDb();
+  const emailKey = `email:${email.toLowerCase()}`;
+  const ipKey = `ip:${ip}`;
+  const [emailBlocked, ipBlocked] = await Promise.all([
+    isRateLimited("loginEmail", emailKey),
+    isRateLimited("loginIp", ipKey),
+  ]);
+  if (emailBlocked || ipBlocked) return { ok: false, reason: "rate_limited" };
+
+  const res = await checkCredentials(email, password);
+  if (!res.ok && res.reason === "invalid") {
+    await Promise.all([recordAttempt("loginEmail", emailKey), recordAttempt("loginIp", ipKey)]);
+  }
+  return res;
 }
 
 export type GoogleProfileInput = {

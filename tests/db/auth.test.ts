@@ -151,3 +151,53 @@ describe("Google sign-in linking", () => {
     expect(await User.countDocuments()).toBe(1);
   });
 });
+
+describe("login rate limiting", () => {
+  async function verifiedUser(email: string, password: string) {
+    const { hashPassword } = await import("@/lib/auth/password");
+    await User.create({
+      email,
+      name: "U",
+      emailVerifiedAt: new Date(),
+      passwordHash: await hashPassword(password),
+    });
+  }
+
+  it("successful logins from one shared IP never hit the limit", async () => {
+    await verifiedUser("staff@dealer.in", "right-pass");
+    for (let i = 0; i < 15; i++) {
+      const res = await svc.attemptPasswordLogin("staff@dealer.in", "right-pass", "10.0.0.1");
+      expect(res.ok).toBe(true);
+    }
+  });
+
+  it("locks an email after 10 failed attempts, even with the right password", async () => {
+    await verifiedUser("target@dealer.in", "right-pass");
+    for (let i = 0; i < 10; i++) {
+      const res = await svc.attemptPasswordLogin("target@dealer.in", "guess", `10.0.1.${i}`);
+      expect(res).toEqual({ ok: false, reason: "invalid" });
+    }
+    expect(await svc.attemptPasswordLogin("target@dealer.in", "right-pass", "10.0.9.9")).toEqual({
+      ok: false,
+      reason: "rate_limited",
+    });
+    // Other accounts are unaffected.
+    await verifiedUser("other@dealer.in", "right-pass");
+    expect((await svc.attemptPasswordLogin("other@dealer.in", "right-pass", "10.0.9.9")).ok).toBe(
+      true,
+    );
+  });
+
+  it("locks an IP after 100 failed attempts across many emails", async () => {
+    const { recordAttempt } = await import("@/lib/rate-limit");
+    for (let i = 0; i < 100; i++) await recordAttempt("loginIp", "ip:10.0.2.1");
+    await verifiedUser("fine@dealer.in", "right-pass");
+    expect(await svc.attemptPasswordLogin("fine@dealer.in", "right-pass", "10.0.2.1")).toEqual({
+      ok: false,
+      reason: "rate_limited",
+    });
+    expect((await svc.attemptPasswordLogin("fine@dealer.in", "right-pass", "10.0.2.2")).ok).toBe(
+      true,
+    );
+  });
+});

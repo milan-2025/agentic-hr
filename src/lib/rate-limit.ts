@@ -6,33 +6,65 @@ import { RateLimit } from "@/lib/db/models/rate-limit";
 export type RateLimitRule = { limit: number; windowMs: number };
 
 export const RATE_LIMITS = {
-  login: { limit: 10, windowMs: 15 * 60 * 1000 },
+  /** Failed logins per email (guards one account against password guessing). */
+  loginEmail: { limit: 10, windowMs: 15 * 60 * 1000 },
+  /**
+   * Failed logins per IP. Higher than per-email because a whole showroom often shares one
+   * office IP; only FAILED attempts count, so normal logins never use it up.
+   */
+  loginIp: { limit: 100, windowMs: 15 * 60 * 1000 },
   signup: { limit: 5, windowMs: 60 * 60 * 1000 },
   passwordReset: { limit: 5, windowMs: 60 * 60 * 1000 },
   verifyEmail: { limit: 5, windowMs: 60 * 60 * 1000 },
   invite: { limit: 50, windowMs: 60 * 60 * 1000 },
 } satisfies Record<string, RateLimitRule>;
 
-/**
- * Fixed-window rate limit backed by MongoDB (works across serverless instances).
- * Returns true if the request is allowed.
- */
-export async function rateLimit(
-  bucket: keyof typeof RATE_LIMITS,
-  identifier: string,
-  now: Date = new Date(),
-): Promise<boolean> {
-  const { limit, windowMs } = RATE_LIMITS[bucket];
+export type RateLimitBucket = keyof typeof RATE_LIMITS;
+
+function windowKey(bucket: RateLimitBucket, identifier: string, now: Date) {
+  const { windowMs } = RATE_LIMITS[bucket];
   const window = Math.floor(now.getTime() / windowMs);
   // Hash the identifier so raw emails/IPs aren't stored in this collection.
   const id = createHash("sha256").update(identifier.toLowerCase()).digest("hex").slice(0, 32);
-  const key = `${bucket}:${id}:${window}`;
+  return { key: `${bucket}:${id}:${window}`, expiresAt: new Date((window + 1) * windowMs) };
+}
+
+/** Records one attempt and returns the count in the current window. */
+export async function recordAttempt(
+  bucket: RateLimitBucket,
+  identifier: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const { key, expiresAt } = windowKey(bucket, identifier, now);
   const doc = await RateLimit.findOneAndUpdate(
     { key },
-    { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date((window + 1) * windowMs) } },
+    { $inc: { count: 1 }, $setOnInsert: { expiresAt } },
     { upsert: true, returnDocument: "after" },
   );
-  return (doc?.count ?? 0) <= limit;
+  return doc?.count ?? 0;
+}
+
+/** True if the limit is already used up for this window (does not record anything). */
+export async function isRateLimited(
+  bucket: RateLimitBucket,
+  identifier: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const { key } = windowKey(bucket, identifier, now);
+  const doc = await RateLimit.findOne({ key }).lean();
+  return (doc?.count ?? 0) >= RATE_LIMITS[bucket].limit;
+}
+
+/**
+ * Fixed-window rate limit backed by MongoDB (works across serverless instances).
+ * Counts every call. Returns true if the request is allowed.
+ */
+export async function rateLimit(
+  bucket: RateLimitBucket,
+  identifier: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  return (await recordAttempt(bucket, identifier, now)) <= RATE_LIMITS[bucket].limit;
 }
 
 /** Best-effort client IP (behind Vercel/Cloudflare proxies). */
