@@ -71,6 +71,14 @@ export function scoped(ctx: TenantContext) {
       return created;
     },
 
+    /** Bulk insert (one round trip); companyId/createdBy are forced like `create`. */
+    async insertMany<T extends TenantDoc>(model: Model<T>, docs: NewDoc<T>[], opts: Opts = {}) {
+      return model.insertMany(
+        docs.map((d) => ({ ...d, companyId, createdBy: ctx.userId })),
+        { session: opts.session ?? undefined, ordered: true },
+      );
+    },
+
     updateOne<T extends TenantDoc>(
       model: Model<T>,
       filter: QueryFilter<T>,

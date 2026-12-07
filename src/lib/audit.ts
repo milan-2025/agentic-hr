@@ -22,6 +22,7 @@ export const AUDIT_ACTIONS = [
   "employee.updated",
   "employee.sensitive_viewed",
   "employee.verified",
+  "employee.imported",
   "onboarding.link_sent",
   "onboarding.link_revoked",
   "onboarding.submitted",
@@ -77,4 +78,27 @@ export async function appendAudit(
     meta: entry.meta ?? null,
   });
   await row.save({ session: opts.session });
+}
+
+/** Many audit rows in one round trip (bulk operations like an Excel import). */
+export async function writeAuditMany(
+  ctx: TenantContext,
+  entries: AuditEntry[],
+  opts: { session?: ClientSession } = {},
+): Promise<void> {
+  if (entries.length === 0) return;
+  await AuditLog.insertMany(
+    entries.map((entry) => ({
+      companyId: ctx.companyId,
+      createdBy: ctx.userId,
+      actorUserId: ctx.userId,
+      action: entry.action,
+      entityType: entry.entityType,
+      entityId: entry.entityId ?? null,
+      before: entry.before ?? null,
+      after: entry.after ?? null,
+      meta: entry.meta ?? null,
+    })),
+    { session: opts.session },
+  );
 }

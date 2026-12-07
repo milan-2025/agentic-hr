@@ -118,6 +118,44 @@ export type CreateEmployeeInput = EmployeeJobInput & {
   bank?: Omit<EmployeeBankInput, "confirmAccountNumber">;
 };
 
+/**
+ * The stored shape of a new employee (shared by single create and bulk import), with PAN
+ * and bank account sealed. companyId/createdBy are added by the tenant helpers.
+ */
+export function buildEmployeeDoc(input: CreateEmployeeInput, employeeCode: string) {
+  const s = input.statutory;
+  const b = input.bank;
+  return {
+    employeeCode,
+    userId: input.userId ?? null,
+    firstName: input.firstName,
+    lastName: input.lastName ?? "",
+    workEmail: input.workEmail ?? null,
+    phone: input.phone ?? null,
+    dateOfJoining: input.dateOfJoining,
+    dateOfLeaving: input.dateOfLeaving ?? null,
+    status: input.status,
+    employmentType: input.employmentType,
+    branchId: input.branchId ? new Types.ObjectId(input.branchId) : null,
+    departmentId: input.departmentId ? new Types.ObjectId(input.departmentId) : null,
+    designationId: input.designationId ? new Types.ObjectId(input.designationId) : null,
+    managerId: input.managerId ? new Types.ObjectId(input.managerId) : null,
+    statutory: {
+      uan: s?.uan ?? null,
+      esiNumber: s?.esiNumber ?? null,
+      pan: s?.pan ? seal(INDEX_SCOPE.pan, s.pan) : null,
+      aadhaarLast4: s?.aadhaarLast4 ?? null,
+      taxRegime: s?.taxRegime ?? "new",
+    },
+    bank: {
+      holderName: b?.holderName ?? null,
+      ifsc: b?.ifsc ?? null,
+      bankName: b?.bankName ?? null,
+      account: b ? seal(INDEX_SCOPE.bankAccount, b.accountNumber) : null,
+    },
+  };
+}
+
 /** Creates an employee (auto code if none given), encrypting PAN/bank, with an audit row. */
 export async function createEmployee(
   ctx: TenantContext,
@@ -131,39 +169,9 @@ export async function createEmployee(
     const s = input.statutory;
     const b = input.bank;
     if (s?.pan) await assertPanUnique(ctx, s.pan, null, session);
-    const created = await scoped(ctx).create(
-      Employee,
-      {
-        employeeCode,
-        userId: input.userId ?? null,
-        firstName: input.firstName,
-        lastName: input.lastName ?? "",
-        workEmail: input.workEmail ?? null,
-        phone: input.phone ?? null,
-        dateOfJoining: input.dateOfJoining,
-        dateOfLeaving: input.dateOfLeaving ?? null,
-        status: input.status,
-        employmentType: input.employmentType,
-        branchId: input.branchId ? new Types.ObjectId(input.branchId) : null,
-        departmentId: input.departmentId ? new Types.ObjectId(input.departmentId) : null,
-        designationId: input.designationId ? new Types.ObjectId(input.designationId) : null,
-        managerId: input.managerId ? new Types.ObjectId(input.managerId) : null,
-        statutory: {
-          uan: s?.uan ?? null,
-          esiNumber: s?.esiNumber ?? null,
-          pan: s?.pan ? seal(INDEX_SCOPE.pan, s.pan) : null,
-          aadhaarLast4: s?.aadhaarLast4 ?? null,
-          taxRegime: s?.taxRegime ?? "new",
-        },
-        bank: {
-          holderName: b?.holderName ?? null,
-          ifsc: b?.ifsc ?? null,
-          bankName: b?.bankName ?? null,
-          account: b ? seal(INDEX_SCOPE.bankAccount, b.accountNumber) : null,
-        },
-      },
-      { session },
-    );
+    const created = await scoped(ctx).create(Employee, buildEmployeeDoc(input, employeeCode), {
+      session,
+    });
     await writeAudit(
       ctx,
       {

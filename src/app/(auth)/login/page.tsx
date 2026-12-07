@@ -11,6 +11,13 @@ export const metadata: Metadata = { title: "Log in" };
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams;
   const callbackUrl = safeCallbackUrl(typeof sp.callbackUrl === "string" ? sp.callbackUrl : null);
+  // Credentials must never sit in the address bar (e.g. an old submit before the page had
+  // loaded): drop them from the URL straight away.
+  if ("password" in sp || "email" in sp) {
+    redirect(
+      callbackUrl !== "/home" ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/login",
+    );
+  }
   if (await getCurrentUser()) redirect(callbackUrl);
   const error = typeof sp.error === "string" ? sp.error : undefined;
 

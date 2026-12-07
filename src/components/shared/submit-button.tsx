@@ -10,13 +10,14 @@ import { FormPendingContext } from "./action-form";
 export function SubmitButton({
   children,
   pending: pendingProp,
+  disabled,
   ...props
 }: ComponentProps<typeof Button> & { pending?: boolean }) {
   const { pending: formPending } = useFormStatus();
   const actionFormPending = useContext(FormPendingContext);
   const pending = pendingProp ?? actionFormPending ?? formPending;
   return (
-    <Button type="submit" disabled={pending || props.disabled} aria-busy={pending} {...props}>
+    <Button type="submit" {...props} disabled={pending || disabled} aria-busy={pending}>
       {pending ? <Loader2 className="animate-spin" /> : null}
       {children}
     </Button>

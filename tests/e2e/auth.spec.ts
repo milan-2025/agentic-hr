@@ -20,3 +20,11 @@ test("owner logs in, lands on the dashboard, and logs out", async ({ page }) => 
   await page.goto(`/${DEMO_SLUG}/dashboard`);
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("credentials never stay in the address bar", async ({ page }) => {
+  await page.goto("/login?email=someone%40demo.in&password=secret123&callbackUrl=%2Fhome");
+  await expect(page).toHaveURL(
+    (url) => url.pathname === "/login" && !url.search.includes("password"),
+  );
+  await expect(page.getByRole("button", { name: "Log in" })).toBeEnabled(); // once hydrated
+});

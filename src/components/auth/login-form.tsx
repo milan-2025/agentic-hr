@@ -3,7 +3,7 @@
 import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
 import { FormField } from "@/components/shared/form-field";
 import { FormMessage } from "@/components/shared/form-message";
 import { SubmitButton } from "@/components/shared/submit-button";
@@ -24,6 +24,8 @@ export function errorMessage(code: string | null | undefined): string | undefine
   return MESSAGES[code] ?? "Something went wrong. Please try again.";
 }
 
+const noopSubscribe = () => () => {};
+
 export function LoginForm({
   callbackUrl,
   google,
@@ -37,6 +39,13 @@ export function LoginForm({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState(errorMessage(initialError));
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  // False in the server HTML, true once React runs. Until then the button stays disabled:
+  // a native submit would skip signIn() entirely.
+  const hydrated = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -68,7 +77,8 @@ export function LoginForm({
         </>
       ) : null}
 
-      <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+      {/* method="post": even a too-early native submit never puts the password in the URL. */}
+      <form method="post" onSubmit={onSubmit} className="grid gap-4" noValidate>
         <FormMessage status={error ? "error" : "idle"} message={error} />
         <FormField
           label="Work email"
@@ -93,7 +103,7 @@ export function LoginForm({
             Forgot password?
           </Link>
         </div>
-        <SubmitButton size="lg" pending={pending}>
+        <SubmitButton size="lg" pending={pending} disabled={!hydrated}>
           Log in
         </SubmitButton>
       </form>

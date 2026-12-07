@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Plus, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileSpreadsheet, Plus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DirectoryFilters } from "@/components/employees/directory-filters";
@@ -71,11 +71,18 @@ export default async function EmployeesPage({
           </p>
         </div>
         {canAdd ? (
-          <Button asChild>
-            <Link href={`${base}/new`}>
-              <Plus /> Add employee
-            </Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <Link href={`${base}/import`}>
+                <FileSpreadsheet /> Import
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href={`${base}/new`}>
+                <Plus /> Add employee
+              </Link>
+            </Button>
+          </div>
         ) : null}
       </header>
 

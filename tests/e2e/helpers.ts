@@ -13,7 +13,7 @@ export async function login(page: Page, email: string, password = DEMO_PASSWORD)
   await page.goto("/login");
   await page.getByLabel("Work email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByRole("button", { name: "Log in" }).click(); // waits until enabled (hydrated)
 }
 
 /** Desktop sidebar appears at Tailwind's `lg` breakpoint (1024px). */
