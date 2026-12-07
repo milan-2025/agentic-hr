@@ -1,0 +1,96 @@
+import type { Role } from "./roles";
+
+/**
+ * Permission matrix. Pure: no DB, no session. Enforced in every server action and route
+ * handler via `requireMember(...)`, never only in the UI (CLAUDE.md §6 rule 11).
+ */
+export const PERMISSIONS = [
+  "company:manage", // company profile, settings, billing
+  "members:read",
+  "members:invite",
+  "members:manage", // change roles, remove members
+  "audit:read",
+  "employees:read",
+  "employees:write",
+  "team:read", // a manager's own team
+  "attendance:approve",
+  "leave:approve",
+  "sales:approve",
+  "rules:write", // salary plans & commission rules
+  "payroll:read",
+  "payroll:run", // draft → checks → review
+  "payroll:approve", // approve + lock
+  "exports:run",
+  "self:read", // own payslips, attendance, sales
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+
+const ALL = new Set<Permission>(PERMISSIONS);
+
+const MATRIX: Record<Role, ReadonlySet<Permission>> = {
+  owner: ALL,
+  hr_admin: new Set<Permission>([
+    "members:read",
+    "members:invite",
+    "members:manage",
+    "audit:read",
+    "employees:read",
+    "employees:write",
+    "team:read",
+    "attendance:approve",
+    "leave:approve",
+    "sales:approve",
+    "payroll:read",
+    "exports:run",
+    "self:read",
+  ]),
+  // ASSUMPTION: payroll_admin can run AND approve payroll (small SMEs rarely have two people
+  // for this). Owners can still restrict later via a "maker-checker" company setting.
+  payroll_admin: new Set<Permission>([
+    "members:read",
+    "audit:read",
+    "employees:read",
+    "rules:write",
+    "sales:approve",
+    "payroll:read",
+    "payroll:run",
+    "payroll:approve",
+    "exports:run",
+    "self:read",
+  ]),
+  manager: new Set<Permission>([
+    "team:read",
+    "attendance:approve",
+    "leave:approve",
+    "sales:approve",
+    "self:read",
+  ]),
+  employee: new Set<Permission>(["self:read"]),
+};
+
+export function can(role: Role, permission: Permission): boolean {
+  return MATRIX[role].has(permission);
+}
+
+/** Roles each role may grant (invite as, or change someone to). */
+const ASSIGNABLE: Record<Role, readonly Role[]> = {
+  owner: ["owner", "hr_admin", "payroll_admin", "manager", "employee"],
+  hr_admin: ["hr_admin", "manager", "employee"],
+  payroll_admin: [],
+  manager: [],
+  employee: [],
+};
+
+export function assignableRoles(actor: Role): readonly Role[] {
+  return ASSIGNABLE[actor];
+}
+
+/**
+ * Can `actor` change a member whose current role is `from` to `to`?
+ * Non-owners can never touch an owner, nor create one.
+ */
+export function canChangeRole(actor: Role, from: Role, to: Role): boolean {
+  if (!can(actor, "members:manage")) return false;
+  const allowed = ASSIGNABLE[actor];
+  return allowed.includes(from) && allowed.includes(to);
+}
