@@ -1,0 +1,63 @@
+"use client";
+
+import { useActionState } from "react";
+import { FormField } from "@/components/shared/form-field";
+import { FormMessage } from "@/components/shared/form-message";
+import { SubmitButton } from "@/components/shared/submit-button";
+import { signUpAction } from "@/server/actions/auth";
+import { idleState } from "@/server/actions/types";
+import { GoogleButton } from "./google-button";
+
+export function SignupForm({ google, callbackUrl }: { google: boolean; callbackUrl: string }) {
+  const [state, action] = useActionState(signUpAction, idleState);
+
+  if (state.status === "success") {
+    return <FormMessage status="success" message={state.message} />;
+  }
+
+  return (
+    <div className="grid gap-5">
+      {google ? (
+        <>
+          <GoogleButton callbackUrl={callbackUrl} />
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      ) : null}
+      <form action={action} className="grid gap-4" noValidate>
+        <FormMessage status={state.status} message={state.message} />
+        <FormField
+          label="Full name"
+          name="name"
+          autoComplete="name"
+          required
+          errors={state.fieldErrors?.name}
+        />
+        <FormField
+          label="Work email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          errors={state.fieldErrors?.email}
+        />
+        <FormField
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          required
+          hint="At least 8 characters."
+          errors={state.fieldErrors?.password}
+        />
+        <SubmitButton size="lg">Create account</SubmitButton>
+        <p className="text-xs text-muted-foreground">
+          By continuing you agree to process your data under India&apos;s DPDP Act for running
+          payroll. We only collect what payroll needs.
+        </p>
+      </form>
+    </div>
+  );
+}

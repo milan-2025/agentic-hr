@@ -12,7 +12,9 @@ const cache: Cache = (g.__agentichrMongoose ??= { conn: null, promise: null });
 
 export async function connectDb(): Promise<typeof mongoose> {
   if (cache.conn) return cache.conn;
+  if (mongoose.connection.readyState === 1) return mongoose; // already connected (scripts/tests)
   cache.promise ??= mongoose.connect(env().MONGODB_URI, {
+    dbName: env().MONGODB_DB,
     maxPoolSize: 10,
     serverSelectionTimeoutMS: 10_000,
   });

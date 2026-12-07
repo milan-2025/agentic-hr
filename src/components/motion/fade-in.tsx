@@ -1,30 +1,24 @@
-"use client";
+import type { ComponentProps, CSSProperties } from "react";
+import { cn } from "@/lib/utils";
 
-import { motion, type HTMLMotionProps } from "motion/react";
-import { EASE_OUT, DURATION } from "./tokens";
-
-type FadeInProps = HTMLMotionProps<"div"> & {
+type FadeInProps = ComponentProps<"div"> & {
   /** Seconds to wait before starting. */
   delay?: number;
   /** Vertical offset (px) to slide in from. */
   y?: number;
-  /** Only animate when scrolled into view (default: animate on mount). */
-  inView?: boolean;
 };
 
-/** Fade + slight slide up. Uses only opacity/transform (GPU-friendly). */
-export function FadeIn({ delay = 0, y = 8, inView = false, children, ...rest }: FadeInProps) {
-  const target = { opacity: 1, y: 0 };
+/**
+ * Fade + slight slide up on first paint. Pure CSS (no JS needed), so content is never stuck
+ * invisible while a slow phone downloads JavaScript. Transform/opacity only.
+ * For scroll-triggered reveals use <FadeInView>.
+ */
+export function FadeIn({ delay = 0, y = 8, className, style, ...rest }: FadeInProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y }}
-      {...(inView
-        ? { whileInView: target, viewport: { once: true, margin: "-40px" } }
-        : { animate: target })}
-      transition={{ duration: DURATION.base, ease: EASE_OUT, delay }}
+    <div
+      className={cn("ahr-fade-up", className)}
+      style={{ "--ahr-delay": `${delay}s`, "--ahr-y": `${y}px`, ...style } as CSSProperties}
       {...rest}
-    >
-      {children}
-    </motion.div>
+    />
   );
 }

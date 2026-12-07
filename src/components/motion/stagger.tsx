@@ -1,36 +1,37 @@
-"use client";
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactElement,
+} from "react";
+import { cn } from "@/lib/utils";
 
-import { motion, type HTMLMotionProps, type Variants } from "motion/react";
-import { DURATION, EASE_OUT } from "./tokens";
-
-const container: Variants = {
-  hidden: {},
-  show: (stagger: number) => ({ transition: { staggerChildren: stagger, delayChildren: 0.04 } }),
-};
-
-const item: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  show: { opacity: 1, y: 0, transition: { duration: DURATION.base, ease: EASE_OUT } },
-};
-
-type StaggerProps = HTMLMotionProps<"div"> & {
+type StaggerProps = ComponentProps<"div"> & {
   /** Seconds between each child (default 0.05). */
   stagger?: number;
 };
 
-/** Staggered reveal for lists and card grids. Children should be <StaggerItem>. */
-export function Stagger({ stagger = 0.05, children, ...rest }: StaggerProps) {
+/**
+ * Staggered reveal for lists and card grids. Children should be <StaggerItem>.
+ * Pure CSS, so it works before hydration; each item gets its index as a CSS variable.
+ */
+export function Stagger({ stagger = 0.05, children, style, ...rest }: StaggerProps) {
+  let i = 0;
   return (
-    <motion.div variants={container} custom={stagger} initial="hidden" animate="show" {...rest}>
-      {children}
-    </motion.div>
+    <div style={{ "--ahr-stagger": `${stagger}s`, ...style } as CSSProperties} {...rest}>
+      {Children.map(children, (child) => {
+        if (!isValidElement(child)) return child;
+        const el = child as ReactElement<{ style?: CSSProperties }>;
+        return cloneElement(el, {
+          style: { "--ahr-i": i++, ...el.props.style } as CSSProperties,
+        });
+      })}
+    </div>
   );
 }
 
-export function StaggerItem({ children, ...rest }: HTMLMotionProps<"div">) {
-  return (
-    <motion.div variants={item} {...rest}>
-      {children}
-    </motion.div>
-  );
+export function StaggerItem({ className, ...rest }: ComponentProps<"div">) {
+  return <div className={cn("ahr-fade-up ahr-stagger-item", className)} {...rest} />;
 }
