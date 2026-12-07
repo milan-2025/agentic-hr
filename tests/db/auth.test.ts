@@ -8,7 +8,7 @@ setupTestDb();
 beforeAll(() => {
   process.env.MONGODB_URI = "mongodb://unused-in-tests";
   process.env.NEXTAUTH_SECRET = "x".repeat(40);
-  delete process.env.RESEND_API_KEY;
+  delete process.env.BREVO_API_KEY;
 });
 
 // Capture outgoing emails instead of printing them.

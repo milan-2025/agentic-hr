@@ -1,32 +1,53 @@
 import "server-only";
-import { Resend } from "resend";
 import { env } from "@/lib/env";
 
 export type EmailMessage = { to: string; subject: string; html: string; text: string };
 
-let client: Resend | undefined;
+const BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
+
+/** "AgenticHR <no-reply@x.com>" → { name, email }; a bare address is also accepted. */
+export function parseSender(from: string): { name?: string; email: string } {
+  const m = /^\s*(?:"?([^"<]*?)"?\s*)?<\s*([^>\s]+)\s*>\s*$/.exec(from);
+  if (m?.[2]) return m[1]?.trim() ? { name: m[1].trim(), email: m[2] } : { email: m[2] };
+  return { email: from.trim() };
+}
 
 /**
- * Sends via Resend. Without RESEND_API_KEY (dev/test only; production throws),
- * the email is printed to the server console so flows can be tested locally.
+ * Sends transactional email via Brevo. Without BREVO_API_KEY (dev/test only; production
+ * throws), the email is printed to the server console so flows can be tested locally.
+ * The sender (EMAIL_FROM) must be a verified sender or domain in your Brevo account.
  */
 export async function sendEmail(msg: EmailMessage): Promise<void> {
   const e = env();
-  if (!e.RESEND_API_KEY) {
-    if (e.NODE_ENV === "production")
-      throw new Error("RESEND_API_KEY is required to send email in production.");
+  if (!e.BREVO_API_KEY) {
+    if (e.NODE_ENV === "production") {
+      throw new Error("BREVO_API_KEY is required to send email in production.");
+    }
     console.info(
-      `\n──── 📧 DEV EMAIL (no RESEND_API_KEY) ────\nTo: ${msg.to}\nSubject: ${msg.subject}\n\n${msg.text}\n──────────────────────────────────────────\n`,
+      `\n──── 📧 DEV EMAIL (no BREVO_API_KEY) ────\nTo: ${msg.to}\nSubject: ${msg.subject}\n\n${msg.text}\n──────────────────────────────────────────\n`,
     );
     return;
   }
-  client ??= new Resend(e.RESEND_API_KEY);
-  const { error } = await client.emails.send({
-    from: e.EMAIL_FROM,
-    to: msg.to,
-    subject: msg.subject,
-    html: msg.html,
-    text: msg.text,
+
+  const res = await fetch(BREVO_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "api-key": e.BREVO_API_KEY,
+      "content-type": "application/json",
+      accept: "application/json",
+    },
+    body: JSON.stringify({
+      sender: parseSender(e.EMAIL_FROM),
+      to: [{ email: msg.to }],
+      subject: msg.subject,
+      htmlContent: msg.html,
+      textContent: msg.text,
+    }),
+    signal: AbortSignal.timeout(10_000),
   });
-  if (error) throw new Error(`Email send failed: ${error.message}`);
+  if (!res.ok) {
+    // Brevo returns { code, message }. Never log the API key or the email body.
+    const detail = await res.text().catch(() => "");
+    throw new Error(`Email send failed (Brevo ${res.status}): ${detail.slice(0, 300)}`);
+  }
 }

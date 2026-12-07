@@ -5,7 +5,7 @@ import { z } from "zod";
  * Server environment, validated with Zod on first use (not at import time, so `next build`
  * works without secrets). Missing optional integrations degrade gracefully:
  * - no GOOGLE_* → "Continue with Google" is hidden
- * - no RESEND_API_KEY → emails are printed to the server console in dev; sending fails in production
+ * - no BREVO_API_KEY → emails are printed to the server console in dev; sending fails in production
  */
 const optional = z
   .string()
@@ -21,7 +21,7 @@ const envSchema = z.object({
   NEXTAUTH_SECRET: z.string().min(32, "NEXTAUTH_SECRET must be at least 32 characters"),
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
-  RESEND_API_KEY: optional,
+  BREVO_API_KEY: optional,
   EMAIL_FROM: z.string().default("AgenticHR <no-reply@agentichr.local>"),
   ANTHROPIC_API_KEY: optional,
   AI_MODEL: optional,

@@ -64,7 +64,7 @@ The developer is not from HR. Use these meanings, and explain HR terms simply in
   - Email + password (Credentials provider), passwords hashed with **argon2** (or bcrypt cost ≥ 12)
   - "Continue with Google" (Google provider)
   - MongoDB adapter for users/accounts; **JWT session strategy** (required with Credentials)
-  - Email verification + forgot-password via email (Resend)
+  - Email verification + forgot-password via email (Brevo)
   - Google sign-in links to an existing account only when the Google email is verified and matches
 - **Validation:** Zod on every input (forms, server actions, API routes, AI outputs)
 - **UI:** Tailwind CSS + shadcn/ui (Radix) + **Motion** (`motion/react`, formerly Framer Motion) + lucide-react icons
@@ -73,7 +73,7 @@ The developer is not from HR. Use these meanings, and explain HR terms simply in
 - **PDF (payslips, letters):** @react-pdf/renderer
 - **Excel/CSV import-export:** SheetJS (xlsx) / papaparse
 - **AI:** Anthropic API (`@anthropic-ai/sdk`); model name from env var `AI_MODEL`, never hardcoded
-- **Email:** Resend
+- **Email:** Brevo (transactional email REST API, called with fetch)
 - **File storage:** S3-compatible (Cloudflare R2 or AWS S3) with signed URLs
 - **Tests:** Vitest (unit, especially payroll engine) + Playwright (E2E, incl. mobile viewport)
 - **Lint/format:** ESLint + Prettier
