@@ -26,7 +26,8 @@ export async function signUpAction(_prev: ActionState, formData: FormData): Prom
   const parsed = signUpSchema.safeParse(formObject(formData));
   if (!parsed.success) return fieldErrorState(parsed.error);
   await connectDb();
-  if (!(await rateLimit("signup", `ip:${await clientIp()}`))) return RATE_LIMITED;
+  if (!(await rateLimit("signupIp", `ip:${await clientIp()}`))) return RATE_LIMITED;
+  if (!(await rateLimit("signup", `email:${parsed.data.email}`))) return RATE_LIMITED;
   await registerUser(parsed.data);
   return {
     status: "success",

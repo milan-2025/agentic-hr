@@ -8,6 +8,10 @@ const PEOPLE: Record<string, { name: string; pan: string }> = {
   "desktop-1280": { name: "Manpreet Singh", pan: "AAAPK3333C" },
 };
 
+// Signed PUT to real R2, then a server-side check of the stored file: slower than a page
+// load when four browsers share the dev server.
+const UPLOAD_TIMEOUT = 30_000;
+
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
 // 1×1 PNG
 const PNG = Buffer.from(
@@ -47,7 +51,7 @@ test("HR uploads a document, the employee fills in their details by link, HR ver
     mimeType: "application/pdf",
     buffer: PDF,
   });
-  await expect(page.getByText("e2e-offer.pdf")).toBeVisible();
+  await expect(page.getByText("e2e-offer.pdf")).toBeVisible({ timeout: UPLOAD_TIMEOUT });
   await expectNoHorizontalOverflow(page);
 
   // Opening it goes through our permission check, then to a short-lived signed URL.
@@ -91,7 +95,7 @@ test("HR uploads a document, the employee fills in their details by link, HR ver
     mimeType: "image/png",
     buffer: PNG,
   });
-  await expect(emp.getByText("aadhaar-masked.png")).toBeVisible();
+  await expect(emp.getByText("aadhaar-masked.png")).toBeVisible({ timeout: UPLOAD_TIMEOUT });
   await expectNoHorizontalOverflow(emp); // long file names truncate, never widen the page
   // Typed values survive the refresh after an upload.
   await expect(emp.getByLabel("PAN")).toHaveValue(person.pan);

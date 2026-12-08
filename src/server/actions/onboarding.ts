@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { assertCan, requireMember } from "@/lib/auth/guards";
+import { can } from "@/lib/auth/rbac";
 import { onboardingSubmitSchema } from "@/lib/employees/onboarding-schema";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { slugSchema } from "@/lib/tenant/slug";
@@ -12,6 +13,7 @@ import {
   submitOnboarding,
   verifyOnboarding,
 } from "@/server/services/onboarding";
+import { inviteEmployeeToPortal } from "@/server/services/portal-access";
 import { memberAction } from "./guard";
 import {
   errorState,
@@ -63,7 +65,26 @@ export async function verifyOnboardingAction(
     if (!id.success) return errorState("Employee not found.");
     await verifyOnboarding(ctx, id.data);
     revalidatePath(`/${ctx.companySlug}/employees`, "layout");
-    return { status: "success", message: "Marked as verified." };
+    if (data.invite !== "on" || !can(ctx.role, "members:invite")) {
+      return { status: "success", message: "Marked as verified." };
+    }
+    // Verification is done either way; an invite problem is reported, not fatal.
+    try {
+      const r = await inviteEmployeeToPortal(ctx, id.data);
+      return {
+        status: "success",
+        message:
+          r.result === "invited"
+            ? `Marked as verified. Login invite sent to ${r.email}.`
+            : `Marked as verified and linked to their existing login (${r.email}).`,
+      };
+    } catch (err) {
+      if (!(err instanceof DomainError)) throw err;
+      return {
+        status: "error",
+        message: `Marked as verified, but the login invite wasn't sent: ${err.message}`,
+      };
+    }
   });
 }
 

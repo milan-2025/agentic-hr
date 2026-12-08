@@ -4,12 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocumentsPanel } from "@/components/documents/documents-panel";
 import { OnboardingCard } from "@/components/employees/onboarding-card";
+import { PortalAccessCard, type PortalAccessView } from "@/components/employees/portal-access-card";
 import { Field, ProfileCard, ProfileTabs } from "@/components/employees/profile-parts";
 import { RevealValue } from "@/components/employees/reveal-value";
 import { EmployeeStatusBadge } from "@/components/employees/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { requireMember } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/rbac";
+import { ROLE_LABELS } from "@/lib/auth/roles";
 import { DOCUMENT_TYPES } from "@/lib/documents/rules";
 import { EMPLOYMENT_TYPE_LABELS, GENDER_LABELS } from "@/lib/employees/constants";
 import { formatDate, formatIsoDate } from "@/lib/format";
@@ -18,6 +20,7 @@ import { initials } from "@/lib/initials";
 import { employeeActivity, getEmployeeProfile } from "@/server/services/employee-queries";
 import { listDocuments } from "@/server/services/documents";
 import { onboardingStatus } from "@/server/services/onboarding";
+import { portalAccessStatus, type PortalAccess } from "@/server/services/portal-access";
 
 export const metadata: Metadata = { title: "Employee" };
 
@@ -34,6 +37,9 @@ const ACTION_LABELS: Record<string, string> = {
   "employee.created": "Added the employee",
   "employee.updated": "Updated details",
   "employee.verified": "Verified the employee's details",
+  "employee.portal_invited": "Sent a login invite",
+  "employee.login_linked": "Login set up",
+  "employee.portal_access_removed": "Switched off their login",
   "onboarding.link_sent": "Sent an onboarding link",
   "onboarding.submitted": "Submitted their details through the onboarding link",
   "document.uploaded": "Uploaded a document",
@@ -45,6 +51,30 @@ const SECTION_LABELS: Record<string, string> = {
   statutory: "tax & statutory IDs",
   bank: "bank details",
 };
+
+function portalView(a: PortalAccess): PortalAccessView {
+  switch (a.state) {
+    case "active":
+      return {
+        state: "active",
+        email: a.email,
+        roleLabel: ROLE_LABELS[a.role],
+        isEmployeeRole: a.role === "employee",
+        lastLoginOn: a.lastLoginAt ? formatDate(a.lastLoginAt) : null,
+      };
+    case "invited":
+      return {
+        state: "invited",
+        email: a.email,
+        sentOn: formatDate(a.sentAt),
+        expiresOn: formatDate(a.expiresAt),
+        expired: a.expired,
+        emails: a.emails,
+      };
+    default:
+      return a;
+  }
+}
 
 export default async function EmployeeProfilePage({
   params,
@@ -63,11 +93,26 @@ export default async function EmployeeProfilePage({
   const canEdit = can(ctx.role, "employees:write");
   const canReveal = can(ctx.role, "employees:sensitive");
   const edit = (section: string) => (canEdit ? `${base}/edit/${section}` : undefined);
-  const [activity, onboarding, documents] = await Promise.all([
+  const [activity, onboarding, documents, portal] = await Promise.all([
     tab === "activity" ? employeeActivity(ctx, e.id) : [],
     e.access === "full" ? onboardingStatus(ctx, e.id) : null,
     tab === "documents" ? listDocuments(ctx.companyId, e.id) : [],
+    e.access === "full" ? portalAccessStatus(ctx, e.id) : null,
   ]);
+  const canInvite = canEdit && can(ctx.role, "members:invite");
+  const portalCard = portal ? (
+    <PortalAccessCard
+      companySlug={ctx.companySlug}
+      companyName={ctx.companyName}
+      employeeId={e.id}
+      firstName={e.firstName}
+      phone={e.phone}
+      access={portalView(portal)}
+      canInvite={canInvite}
+      canRemove={canEdit && can(ctx.role, "members:manage")}
+      editHref={edit("job") ?? null}
+    />
+  ) : null;
   const docTarget = { companySlug: ctx.companySlug, employeeId: e.id };
 
   return (
@@ -166,6 +211,7 @@ export default async function EmployeeProfilePage({
               </Field>
               <Field label="Work email">{e.workEmail}</Field>
             </ProfileCard>
+            {portalCard}
             {e.directReports.length > 0 ? (
               <ProfileCard title={`Team · ${e.directReports.length}`}>
                 <div className="grid gap-1 sm:col-span-2">
@@ -329,8 +375,12 @@ export default async function EmployeeProfilePage({
                       }
                     : null
                 }
+                inviteEmail={
+                  canInvite && portal?.state === "not_invited" ? portal.emails[0]! : null
+                }
               />
             ) : null}
+            {onboarding?.state === "verified" ? portalCard : null}
             <DocumentsPanel
               initial={documents.map((d) => ({
                 ...d,

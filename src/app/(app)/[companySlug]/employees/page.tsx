@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, FileSpreadsheet, Plus, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileSpreadsheet, KeyRound, Plus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DirectoryFilters } from "@/components/employees/directory-filters";
@@ -11,6 +11,7 @@ import { employeeStatusSchema } from "@/lib/employees/constants";
 import { formatDisplay } from "@/lib/format";
 import { navAllows } from "@/lib/nav";
 import { listEmployees, orgOptions } from "@/server/services/employee-queries";
+import { listUninvited } from "@/server/services/portal-access";
 
 export const metadata: Metadata = { title: "Employees" };
 
@@ -31,7 +32,8 @@ export default async function EmployeesPage({
       ? "all"
       : (employeeStatusSchema.safeParse(rawStatus).data ?? ("current" as const));
   const q = one(sp.q);
-  const [result, options] = await Promise.all([
+  const canInvite = can(ctx.role, "employees:write") && can(ctx.role, "members:invite");
+  const [result, options, uninvited] = await Promise.all([
     listEmployees(ctx, {
       q,
       branchId: one(sp.branch),
@@ -41,7 +43,9 @@ export default async function EmployeesPage({
       page: Number(one(sp.page)) || 1,
     }),
     orgOptions(ctx),
+    canInvite ? listUninvited(ctx) : null,
   ]);
+  const toInvite = uninvited?.ready.length ?? 0;
   const isTeamView = !can(ctx.role, "employees:read");
   const canAdd = can(ctx.role, "employees:write");
   const base = `/${ctx.companySlug}/employees`;
@@ -86,6 +90,22 @@ export default async function EmployeesPage({
         ) : null}
       </header>
 
+      {toInvite > 0 ? (
+        <Link
+          href={`${base}/logins`}
+          className="flex min-h-11 items-center gap-3 rounded-2xl border bg-card p-3 text-sm hover:bg-accent/50"
+        >
+          <KeyRound className="size-4 shrink-0 text-positive" />
+          <span>
+            <span className="num font-medium">{toInvite}</span>{" "}
+            {toInvite === 1 ? "person can't" : "people can't"} log in yet.{" "}
+            <span className="text-muted-foreground">
+              Invite them to see payslips and attendance →
+            </span>
+          </span>
+        </Link>
+      ) : null}
+
       <DirectoryFilters options={options} />
 
       {result.rows.length === 0 ? (
@@ -97,7 +117,7 @@ export default async function EmployeesPage({
               ? "Try a different search or clear the filters."
               : isTeamView
                 ? "Nobody is set to report to you yet. HR can set managers on each profile."
-                : "Add your first employee, or import everyone from Excel (coming in the next step)."}
+                : "Add your first employee, or import everyone from Excel."}
           </p>
         </div>
       ) : (

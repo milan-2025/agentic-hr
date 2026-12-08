@@ -84,6 +84,27 @@ export function inviteMessage(
   };
 }
 
+/** Invite for an employee to their own self-service login (payslips, attendance, sales). */
+export function portalInviteMessage(
+  to: string,
+  firstName: string,
+  companyName: string,
+  url: string,
+): EmailMessage {
+  return {
+    to,
+    subject: `${companyName}: set up your AgenticHR login`,
+    html: layout(
+      `Your ${companyName} login`,
+      `<p>Hi ${esc(firstName)}, ${esc(companyName)} uses AgenticHR for salary, attendance and leave. Set up your login to see your payslips, check in from your phone and keep your details up to date. The link works for 7 days.</p>`,
+      { label: "Set up my login", url },
+    ),
+    text: `Hi ${firstName}, set up your ${companyName} login on AgenticHR to see your payslips and attendance.
+Set up (valid 7 days): ${url}
+`,
+  };
+}
+
 export function onboardingMessage(
   to: string,
   firstName: string,

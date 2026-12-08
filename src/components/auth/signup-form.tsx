@@ -9,7 +9,16 @@ import { idleState } from "@/server/actions/types";
 import { GoogleButton } from "./google-button";
 import { ActionForm } from "@/components/shared/action-form";
 
-export function SignupForm({ google, callbackUrl }: { google: boolean; callbackUrl: string }) {
+export function SignupForm({
+  google,
+  callbackUrl,
+  defaultEmail,
+}: {
+  google: boolean;
+  callbackUrl: string;
+  /** Pre-filled from an invite, so the email matches it. */
+  defaultEmail?: string;
+}) {
   const [state, action] = useActionState(signUpAction, idleState);
 
   if (state.status === "success") {
@@ -38,6 +47,7 @@ export function SignupForm({ google, callbackUrl }: { google: boolean; callbackU
         <FormField
           label="Work email"
           name="email"
+          defaultValue={defaultEmail}
           type="email"
           autoComplete="email"
           inputMode="email"

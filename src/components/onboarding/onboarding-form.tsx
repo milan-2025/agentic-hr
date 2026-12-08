@@ -48,8 +48,9 @@ export function OnboardingForm({
         <CircleCheck className="size-12 text-positive" />
         <h2 className="text-xl font-semibold">Thank you, {firstName}!</h2>
         <p className="max-w-sm text-sm text-muted-foreground">
-          Your details have been sent to {companyName}&apos;s HR team. They&apos;ll check them and
-          contact you if anything is missing. You can close this page now.
+          Your details have been sent to {companyName}&apos;s HR team. Once they&apos;ve checked
+          them, you&apos;ll get a link to set up your login, where you can see your payslips and
+          attendance. They&apos;ll contact you if anything is missing. You can close this page now.
         </p>
       </div>
     );

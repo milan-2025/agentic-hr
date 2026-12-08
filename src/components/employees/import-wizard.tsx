@@ -168,12 +168,17 @@ export function ImportWizard({ companySlug }: { companySlug: string }) {
           {created} {created === 1 ? "employee" : "employees"} added
         </h2>
         <p className="max-w-sm text-sm text-muted-foreground">
-          Next, send each of them an onboarding link from their profile (Documents tab) so they can
-          add their own details and documents.
+          Next, invite them to log in so they can see their payslips and attendance. For details
+          that are still missing, send an onboarding link from their profile (Documents tab).
         </p>
-        <Button asChild>
-          <Link href={base}>Go to employees</Link>
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button asChild>
+            <Link href={`${base}/logins`}>Invite them to log in</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href={base}>Go to employees</Link>
+          </Button>
+        </div>
       </div>
     );
   }

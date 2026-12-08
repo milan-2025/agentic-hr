@@ -3,6 +3,9 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Types } from "mongoose";
 import { AuthToken, type AuthTokenType } from "@/lib/db/models/auth-token";
 
+/** Company invites (members and employee portal logins) work for 7 days. */
+export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 export const TOKEN_TTL_MS: Record<AuthTokenType, number> = {
   verify_email: 24 * 60 * 60 * 1000, // 24 hours
   reset_password: 60 * 60 * 1000, // 1 hour

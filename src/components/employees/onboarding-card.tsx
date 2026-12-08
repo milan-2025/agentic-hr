@@ -1,12 +1,13 @@
 "use client";
 
-import { Check, Copy, Loader2, MessageCircle, Send, ShieldCheck } from "lucide-react";
+import { Loader2, Send, ShieldCheck, UserPlus } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ActionForm } from "@/components/shared/action-form";
 import { FormMessage } from "@/components/shared/form-message";
 import { SubmitButton } from "@/components/shared/submit-button";
 import { Button } from "@/components/ui/button";
+import { ShareLinkBox } from "./share-link-box";
 import { sendOnboardingLinkAction, verifyOnboardingAction } from "@/server/actions/onboarding";
 import { idleState } from "@/server/actions/types";
 
@@ -21,6 +22,8 @@ export type OnboardingCardProps = {
   submittedOn: string | null;
   verifiedOn: string | null;
   lastLink: { sentTo: string | null; expiresOn: string; live: boolean } | null;
+  /** Email a portal invite would go to, when they have no login yet and HR may invite. */
+  inviteEmail: string | null;
 };
 
 const COPY: Record<OnboardingCardProps["state"], { title: string; body: string }> = {
@@ -44,7 +47,6 @@ const COPY: Record<OnboardingCardProps["state"], { title: string; body: string }
 
 export function OnboardingCard(p: OnboardingCardProps) {
   const [link, setLink] = useState<{ url: string; emailedTo: string | null } | null>(null);
-  const [copied, setCopied] = useState(false);
   const [sending, startSend] = useTransition();
   const [verifyState, verify] = useActionState(verifyOnboardingAction, idleState);
   const text = COPY[p.state];
@@ -57,26 +59,9 @@ export function OnboardingCard(p: OnboardingCardProps) {
       });
       if (!res.ok) return void toast.error(res.message);
       setLink({ url: res.url, emailedTo: res.emailedTo });
-      setCopied(false);
       toast.success(res.emailedTo ? `Link emailed to ${res.emailedTo}` : "Link created");
     });
   }
-
-  async function copy() {
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link.url);
-      setCopied(true);
-    } catch {
-      toast.error("Couldn't copy. Select the link and copy it manually.");
-    }
-  }
-
-  const whatsapp = link
-    ? `https://wa.me/${p.phone ? `91${p.phone}` : ""}?text=${encodeURIComponent(
-        `Hi ${p.firstName}, please fill in your joining details for ${p.companyName} here (works once, valid for 7 days): ${link.url}`,
-      )}`
-    : null;
 
   return (
     <section
@@ -108,34 +93,43 @@ export function OnboardingCard(p: OnboardingCardProps) {
       </div>
 
       {link ? (
-        <div className="grid gap-2 rounded-xl border bg-background p-3">
-          <p className="text-xs text-muted-foreground">
-            {link.emailedTo
+        <ShareLinkBox
+          url={link.url}
+          intro={
+            link.emailedTo
               ? `Emailed to ${link.emailedTo}. You can also share it:`
-              : "No email on file. Share this link with them:"}
-          </p>
-          <code className="block truncate rounded-lg bg-muted px-2 py-1.5 text-xs">{link.url}</code>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={copy}>
-              {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy link"}
-            </Button>
-            {whatsapp ? (
-              <Button type="button" variant="outline" asChild>
-                <a href={whatsapp} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle /> WhatsApp
-                </a>
-              </Button>
-            ) : null}
-          </div>
-        </div>
+              : "No email on file. Share this link with them:"
+          }
+          phone={p.phone}
+          whatsappText={`Hi ${p.firstName}, please fill in your joining details for ${p.companyName} here (works once, valid for 7 days): ${link.url}`}
+        />
       ) : null}
 
       <div className="flex flex-wrap gap-2">
         {p.state === "submitted" ? (
-          <ActionForm action={verify}>
+          <ActionForm action={verify} className="grid w-full gap-3">
             <input type="hidden" name="companySlug" value={p.companySlug} />
             <input type="hidden" name="employeeId" value={p.employeeId} />
-            <SubmitButton>
+            {p.inviteEmail ? (
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border bg-background p-3 text-sm">
+                <input
+                  type="checkbox"
+                  name="invite"
+                  defaultChecked
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
+                />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <UserPlus className="size-4" /> Also invite {p.firstName} to log in
+                  </span>
+                  <span className="block break-words text-muted-foreground">
+                    We&apos;ll email {p.inviteEmail} a link to set up their login, so they can see
+                    payslips and mark attendance.
+                  </span>
+                </span>
+              </label>
+            ) : null}
+            <SubmitButton className="w-fit">
               <ShieldCheck /> Mark verified
             </SubmitButton>
           </ActionForm>

@@ -13,7 +13,13 @@ export const RATE_LIMITS = {
    * office IP; only FAILED attempts count, so normal logins never use it up.
    */
   loginIp: { limit: 100, windowMs: 15 * 60 * 1000 },
+  /** Signups per email (caps verification / "you already have an account" emails). */
   signup: { limit: 5, windowMs: 60 * 60 * 1000 },
+  /**
+   * Signups per IP. A showroom's staff often share one office IP and set up their logins
+   * together after a bulk invite, so this stays well above a team's size.
+   */
+  signupIp: { limit: 60, windowMs: 60 * 60 * 1000 },
   passwordReset: { limit: 5, windowMs: 60 * 60 * 1000 },
   verifyEmail: { limit: 5, windowMs: 60 * 60 * 1000 },
   invite: { limit: 50, windowMs: 60 * 60 * 1000 },

@@ -3,7 +3,7 @@ import { Types } from "mongoose";
 import { writeAudit } from "@/lib/audit";
 import { assignableRoles, can, canChangeRole } from "@/lib/auth/rbac";
 import { ROLE_LABELS, roleSchema, type Role } from "@/lib/auth/roles";
-import { generateToken, hashToken } from "@/lib/auth/tokens";
+import { generateToken, hashToken, INVITE_TTL_MS } from "@/lib/auth/tokens";
 import { connectDb } from "@/lib/db/connect";
 import { Company, Invite, Membership, User } from "@/lib/db/models";
 import { withTransaction } from "@/lib/db/transaction";
@@ -12,8 +12,9 @@ import { inviteMessage } from "@/lib/email/templates";
 import { env } from "@/lib/env";
 import { scoped, type TenantContext } from "@/lib/tenant";
 import { DomainError, ForbiddenError } from "@/server/errors";
+import { linkLoginToEmployee } from "./portal-access";
 
-export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export { INVITE_TTL_MS };
 
 export type MemberRow = {
   membershipId: string;
@@ -305,7 +306,10 @@ async function acceptLoadedInvite(
     if (claimed.modifiedCount === 0) throw new DomainError("This invite was already used.");
 
     const existing = await db.findOne(Membership, { userId: user.id }, { session });
-    if (existing) {
+    if (existing?.status === "active" && invite.employeeId) {
+      // Already in the company (e.g. a manager): a portal invite only links their employee
+      // record; it never lowers their role to "employee".
+    } else if (existing) {
       // Re-joining (e.g. previously removed): reactivate with the invited role.
       await db.updateOne(
         Membership,
@@ -315,6 +319,9 @@ async function acceptLoadedInvite(
       );
     } else {
       await db.create(Membership, { userId: user.id, role }, { session });
+    }
+    if (invite.employeeId) {
+      await linkLoginToEmployee(ctx, invite.employeeId, user.id, session);
     }
     await writeAudit(
       ctx,

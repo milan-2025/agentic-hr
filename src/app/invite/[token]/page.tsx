@@ -54,7 +54,9 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
           {!user ? (
             <div className="grid gap-2">
               <Button size="lg" asChild>
-                <Link href={`/signup?callbackUrl=${encodeURIComponent(here)}`}>
+                <Link
+                  href={`/signup?callbackUrl=${encodeURIComponent(here)}&email=${encodeURIComponent(invite.email)}`}
+                >
                   Create an account to join
                 </Link>
               </Button>
