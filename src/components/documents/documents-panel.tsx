@@ -25,10 +25,10 @@ export function DocumentsPanel({
   types: readonly DocumentType[];
   defaultType?: DocumentType;
   viewHref?: string;
-  deletable: "all" | "onboarding" | "none";
+  deletable: "all" | "onboarding" | "self" | "none";
   canUpload: boolean;
-  /** "hr": list with the uploader beside it; "onboarding": uploader first, then the list. */
-  variant: "hr" | "onboarding";
+  /** "hr": list with the uploader beside it; "stacked": uploader first, then the list. */
+  variant: "hr" | "stacked";
 }) {
   const [items, setItems] = useState(initial);
   // A fresh server render (e.g. navigating back to the tab) replaces the local list.
@@ -44,7 +44,7 @@ export function DocumentsPanel({
       target={target}
       viewHref={viewHref}
       deletable={deletable}
-      emptyText={variant === "onboarding" ? null : undefined}
+      emptyText={variant === "stacked" ? null : undefined}
       onRemoved={(id) => setItems((xs) => xs.filter((x) => x.id !== id))}
     />
   );
@@ -57,7 +57,7 @@ export function DocumentsPanel({
     />
   ) : null;
 
-  if (variant === "onboarding") {
+  if (variant === "stacked") {
     return (
       <div className="grid grid-cols-1 gap-3">
         {uploader}

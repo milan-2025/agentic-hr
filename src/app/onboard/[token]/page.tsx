@@ -91,7 +91,7 @@ async function OnboardingBody({
               types={[...ONBOARDING_DOCUMENT_TYPES, "other"]}
               deletable="onboarding"
               canUpload
-              variant="onboarding"
+              variant="stacked"
             />
           </section>
         }

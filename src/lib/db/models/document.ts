@@ -1,4 +1,5 @@
-import { model, models, Schema, type InferSchemaType } from "mongoose";
+import { model, Schema, type InferSchemaType } from "mongoose";
+import { reuseModel } from "../reuse-model";
 import { ALLOWED_CONTENT_TYPES, DOCUMENT_TYPES } from "@/lib/documents/rules";
 import { tenantFields, tenantPlugin } from "../plugins/tenant";
 
@@ -18,7 +19,7 @@ const documentSchema = new Schema(
     storageKey: { type: String, required: true, unique: true },
     status: { type: String, enum: ["pending", "uploaded"], default: "pending" },
     /** Who uploaded: HR in the app, or the employee through their onboarding link. */
-    source: { type: String, enum: ["hr", "onboarding"], required: true },
+    source: { type: String, enum: ["hr", "onboarding", "self"], required: true },
     uploadedAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
   },
@@ -30,4 +31,4 @@ documentSchema.index({ companyId: 1, employeeId: 1, deletedAt: 1 });
 export type DocumentRaw = InferSchemaType<typeof documentSchema>;
 
 const make = () => model("Document", documentSchema);
-export const EmployeeDocument = (models.Document as ReturnType<typeof make> | undefined) ?? make();
+export const EmployeeDocument = reuseModel("Document", documentSchema, make);

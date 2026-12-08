@@ -79,6 +79,21 @@ export const uploadRequestSchema = z.object({
 });
 export type UploadRequest = z.infer<typeof uploadRequestSchema>;
 
+/** Who uploaded it: HR, the employee via their onboarding link, or the employee in /me. */
+export type DocumentSource = "hr" | "onboarding" | "self";
+
+/** Types an employee may upload for themselves in /me (HR-issued letters excluded). */
+export const SELF_DOCUMENT_TYPES: DocumentType[] = [
+  "photo",
+  "aadhaar_masked",
+  "pan_card",
+  "bank_proof",
+  "address_proof",
+  "education",
+  "experience_letter",
+  "other",
+];
+
 /** A stored document as the browser sees it (dates already formatted on the server). */
 export type DocumentItem = {
   id: string;
@@ -86,7 +101,7 @@ export type DocumentItem = {
   fileName: string;
   contentType: string;
   size: number;
-  source: "hr" | "onboarding";
+  source: DocumentSource;
   uploadedAt: string | null;
 };
 

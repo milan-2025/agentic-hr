@@ -1,4 +1,5 @@
-import { model, models, Schema, type InferSchemaType } from "mongoose";
+import { model, Schema, type InferSchemaType } from "mongoose";
+import { reuseModel } from "../reuse-model";
 import { ROLES } from "@/lib/auth/roles";
 import { tenantFields, tenantPlugin } from "../plugins/tenant";
 
@@ -18,4 +19,4 @@ membershipSchema.index({ companyId: 1, userId: 1 }, { unique: true });
 export type MembershipRaw = InferSchemaType<typeof membershipSchema>;
 
 const make = () => model("Membership", membershipSchema);
-export const Membership = (models.Membership as ReturnType<typeof make> | undefined) ?? make();
+export const Membership = reuseModel("Membership", membershipSchema, make);

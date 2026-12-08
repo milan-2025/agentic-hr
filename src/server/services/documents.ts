@@ -6,6 +6,7 @@ import { connectDb } from "@/lib/db/connect";
 import { Employee, EmployeeDocument } from "@/lib/db/models";
 import {
   ALLOWED_CONTENT_TYPES,
+  type DocumentSource,
   type DocumentType,
   type UploadRequest,
 } from "@/lib/documents/rules";
@@ -19,19 +20,27 @@ import { DomainError } from "@/server/errors";
  */
 export type DocActor =
   | { kind: "member"; companyId: Types.ObjectId; userId: Types.ObjectId }
-  | { kind: "onboarding"; companyId: Types.ObjectId; linkId: Types.ObjectId };
+  | { kind: "onboarding"; companyId: Types.ObjectId; linkId: Types.ObjectId }
+  /** The signed-in employee, for their OWN record only (employeeId resolved server-side). */
+  | { kind: "self"; companyId: Types.ObjectId; userId: Types.ObjectId };
 
 const MAX_DOCS_PER_EMPLOYEE = 40;
 
 function actorUserId(actor: DocActor): Types.ObjectId | null {
-  return actor.kind === "member" ? actor.userId : null;
+  return actor.kind === "onboarding" ? null : actor.userId;
 }
 
 function auditMeta(actor: DocActor): Record<string, unknown> {
-  return actor.kind === "onboarding"
-    ? { via: "onboarding_link", linkId: String(actor.linkId) }
-    : {};
+  if (actor.kind === "onboarding") return { via: "onboarding_link", linkId: String(actor.linkId) };
+  if (actor.kind === "self") return { via: "self_service" };
+  return {};
 }
+
+const SOURCE: Record<DocActor["kind"], DocumentSource> = {
+  member: "hr",
+  onboarding: "onboarding",
+  self: "self",
+};
 
 function oid(id: string, what = "Document"): Types.ObjectId {
   if (!Types.ObjectId.isValid(id)) throw new DomainError(`${what} not found.`);
@@ -77,7 +86,7 @@ export async function requestUpload(
     contentType: req.contentType,
     size: req.size,
     storageKey,
-    source: actor.kind === "member" ? "hr" : "onboarding",
+    source: SOURCE[actor.kind],
   }).save();
   const upload = await storage().presignUpload(storageKey, req.contentType, req.size);
   return { documentId: String(doc._id), upload };
@@ -127,7 +136,7 @@ export type DocumentRow = {
   fileName: string;
   contentType: string;
   size: number;
-  source: "hr" | "onboarding";
+  source: DocumentSource;
   uploadedAt: Date | null;
 };
 
@@ -162,7 +171,7 @@ function toRow(d: {
     fileName: d.fileName,
     contentType: d.contentType,
     size: d.size,
-    source: d.source as "hr" | "onboarding",
+    source: d.source as DocumentSource,
     uploadedAt: d.uploadedAt ?? null,
   };
 }
@@ -198,7 +207,8 @@ export async function deleteDocument(
   };
   const doc = await EmployeeDocument.findOne(filter).lean();
   if (!doc) throw new DomainError("Document not found.");
-  if (actor.kind === "onboarding" && doc.source !== "onboarding") {
+  // Employees may remove only what they uploaded themselves, through the same channel.
+  if (actor.kind !== "member" && doc.source !== SOURCE[actor.kind]) {
     throw new DomainError("Only HR can remove this document.");
   }
   await EmployeeDocument.updateOne(filter, { $set: { deletedAt: new Date() } });

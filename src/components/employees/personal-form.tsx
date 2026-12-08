@@ -6,6 +6,7 @@ import { FormMessage } from "@/components/shared/form-message";
 import { GENDER_LABELS, GENDERS } from "@/lib/employees/constants";
 import { INDIAN_STATES } from "@/lib/india/states";
 import { updateEmployeePersonalAction } from "@/server/actions/employees";
+import { updateMyPersonalAction } from "@/server/actions/me";
 import { idleState } from "@/server/actions/types";
 import type { EmployeeProfile } from "@/server/services/employee-queries";
 import { FormActions, FormSection, SelectField } from "./form-layout";
@@ -71,13 +72,20 @@ export function EmployeePersonalForm({
   employeeId,
   personal,
   cancelHref,
+  self = false,
 }: {
   companySlug: string;
-  employeeId: string;
+  /** Not needed when `self`: the server finds the record from the session. */
+  employeeId?: string;
   personal: Personal;
   cancelHref: string;
+  /** The employee editing their own details (in /me). */
+  self?: boolean;
 }) {
-  const [state, action] = useActionState(updateEmployeePersonalAction, idleState);
+  const [state, action] = useActionState(
+    self ? updateMyPersonalAction : updateEmployeePersonalAction,
+    idleState,
+  );
   const [same, setSame] = useState(sameAddress(personal.currentAddress, personal.permanentAddress));
   // Zod reports nested paths flattened under the top key; show them on the right field.
   const e = state.fieldErrors ?? {};
@@ -85,7 +93,7 @@ export function EmployeePersonalForm({
   return (
     <ActionForm action={action} className="grid gap-4" noValidate>
       <input type="hidden" name="companySlug" value={companySlug} />
-      <input type="hidden" name="employeeId" value={employeeId} />
+      {employeeId && !self ? <input type="hidden" name="employeeId" value={employeeId} /> : null}
 
       <FormSection title="About">
         <FormField

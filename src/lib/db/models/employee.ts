@@ -1,4 +1,5 @@
-import { model, models, Schema, type InferSchemaType } from "mongoose";
+import { model, Schema, type InferSchemaType } from "mongoose";
+import { reuseModel } from "../reuse-model";
 import {
   EMPLOYEE_STATUSES,
   EMPLOYMENT_TYPES,
@@ -120,4 +121,4 @@ employeeSchema.index({ companyId: 1, "statutory.pan.hash": 1 });
 export type EmployeeRaw = InferSchemaType<typeof employeeSchema>;
 
 const make = () => model("Employee", employeeSchema);
-export const Employee = (models.Employee as ReturnType<typeof make> | undefined) ?? make();
+export const Employee = reuseModel("Employee", employeeSchema, make);

@@ -15,7 +15,10 @@ import { finishUploadAction, startUploadAction } from "@/server/actions/document
 import { isAllowedType, prepareFile, putWithProgress } from "./prepare-file";
 
 /** HR uploads for an employee (session) or the employee via their onboarding link (token). */
-export type DocumentTarget = { companySlug: string; employeeId: string } | { token: string };
+export type DocumentTarget =
+  | { companySlug: string; employeeId: string }
+  | { companySlug: string; self: true }
+  | { token: string };
 
 type Phase =
   { kind: "idle" } | { kind: "busy"; label: string; progress: number } | { kind: "done" };

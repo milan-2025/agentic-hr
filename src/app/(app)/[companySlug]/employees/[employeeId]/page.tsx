@@ -13,13 +13,9 @@ import { can } from "@/lib/auth/rbac";
 import { DOCUMENT_TYPES } from "@/lib/documents/rules";
 import { EMPLOYMENT_TYPE_LABELS, GENDER_LABELS } from "@/lib/employees/constants";
 import { formatDate, formatIsoDate } from "@/lib/format";
-import { INDIAN_STATES } from "@/lib/india/states";
+import { formatAddress } from "@/lib/india/address";
 import { initials } from "@/lib/initials";
-import {
-  employeeActivity,
-  getEmployeeProfile,
-  type EmployeeProfile,
-} from "@/server/services/employee-queries";
+import { employeeActivity, getEmployeeProfile } from "@/server/services/employee-queries";
 import { listDocuments } from "@/server/services/documents";
 import { onboardingStatus } from "@/server/services/onboarding";
 
@@ -33,14 +29,6 @@ const TABS = [
   { key: "activity", label: "Activity", full: true },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
-
-type Address = NonNullable<EmployeeProfile["personal"]>["currentAddress"];
-function formatAddress(a: Address): string | null {
-  if (!a?.line1 && !a?.city) return null;
-  return [a.line1, a.line2, a.city, a.state ? INDIAN_STATES[a.state] : null, a.pincode]
-    .filter(Boolean)
-    .join(", ");
-}
 
 const ACTION_LABELS: Record<string, string> = {
   "employee.created": "Added the employee",

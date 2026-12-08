@@ -1,4 +1,5 @@
-import { model, models, Schema } from "mongoose";
+import { model, Schema } from "mongoose";
+import { reuseModel } from "../reuse-model";
 import { tenantFields, tenantPlugin } from "../plugins/tenant";
 
 export class AuditLogImmutableError extends Error {
@@ -46,4 +47,4 @@ auditLogSchema.pre("save", async function () {
 });
 
 const make = () => model("AuditLog", auditLogSchema);
-export const AuditLog = (models.AuditLog as ReturnType<typeof make> | undefined) ?? make();
+export const AuditLog = reuseModel("AuditLog", auditLogSchema, make);

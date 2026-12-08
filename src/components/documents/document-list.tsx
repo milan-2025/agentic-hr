@@ -21,7 +21,7 @@ export function DocumentList({
   /** Base URL to open a document (HR only); the employee's onboarding page has none. */
   viewHref?: string;
   /** Which documents show a remove button: all, only the employee's own uploads, or none. */
-  deletable: "all" | "onboarding" | "none";
+  deletable: "all" | "onboarding" | "self" | "none";
   /** null hides the empty state (e.g. right under an uploader). */
   emptyText?: string | null;
   onRemoved: (id: string) => void;
@@ -66,7 +66,7 @@ export function DocumentList({
               <span className="block truncate text-xs text-muted-foreground">
                 {d.fileName} · {formatBytes(d.size)}
                 {d.uploadedAt ? ` · ${d.uploadedAt}` : ""}
-                {d.source === "onboarding" ? " · by employee" : ""}
+                {d.source !== "hr" ? " · by employee" : ""}
               </span>
             </span>
           </>
@@ -89,7 +89,7 @@ export function DocumentList({
             ) : (
               <div className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3">{body}</div>
             )}
-            {deletable === "all" || (deletable === "onboarding" && d.source === "onboarding") ? (
+            {deletable === "all" || d.source === deletable ? (
               <Button
                 type="button"
                 variant="ghost"

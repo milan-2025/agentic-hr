@@ -1,4 +1,5 @@
-import { model, models, Schema, type InferSchemaType } from "mongoose";
+import { model, Schema, type InferSchemaType } from "mongoose";
+import { reuseModel } from "../reuse-model";
 import { STATE_CODES } from "@/lib/india/states";
 
 export const ROUNDING_MODES = ["nearest_rupee_half_up", "none"] as const;
@@ -36,4 +37,4 @@ const companySchema = new Schema(
 export type CompanyRaw = InferSchemaType<typeof companySchema>;
 
 const make = () => model("Company", companySchema);
-export const Company = (models.Company as ReturnType<typeof make> | undefined) ?? make();
+export const Company = reuseModel("Company", companySchema, make);

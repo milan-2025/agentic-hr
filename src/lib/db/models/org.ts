@@ -1,4 +1,5 @@
-import { model, models, Schema } from "mongoose";
+import { model, Schema } from "mongoose";
+import { reuseModel } from "../reuse-model";
 import { STATE_CODES } from "@/lib/india/states";
 import { tenantFields, tenantPlugin } from "../plugins/tenant";
 
@@ -60,8 +61,6 @@ const makeBranch = () => model("Branch", branchSchema);
 const makeDepartment = () => model("Department", departmentSchema);
 const makeDesignation = () => model("Designation", designationSchema);
 
-export const Branch = (models.Branch as ReturnType<typeof makeBranch> | undefined) ?? makeBranch();
-export const Department =
-  (models.Department as ReturnType<typeof makeDepartment> | undefined) ?? makeDepartment();
-export const Designation =
-  (models.Designation as ReturnType<typeof makeDesignation> | undefined) ?? makeDesignation();
+export const Branch = reuseModel("Branch", branchSchema, makeBranch);
+export const Department = reuseModel("Department", departmentSchema, makeDepartment);
+export const Designation = reuseModel("Designation", designationSchema, makeDesignation);

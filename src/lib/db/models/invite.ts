@@ -1,4 +1,5 @@
-import { model, models, Schema } from "mongoose";
+import { model, Schema } from "mongoose";
+import { reuseModel } from "../reuse-model";
 import { ROLES } from "@/lib/auth/roles";
 import { tenantFields, tenantPlugin } from "../plugins/tenant";
 
@@ -20,4 +21,4 @@ inviteSchema.plugin(tenantPlugin);
 inviteSchema.index({ companyId: 1, email: 1 });
 
 const make = () => model("Invite", inviteSchema);
-export const Invite = (models.Invite as ReturnType<typeof make> | undefined) ?? make();
+export const Invite = reuseModel("Invite", inviteSchema, make);

@@ -263,7 +263,8 @@ export type EmployeeProfile = {
     sharedWith: { id: string; name: string; employeeCode: string }[];
   } | null;
   onboardingState: string;
-  access: "full" | "team";
+  /** full = HR/payroll/owner; team = a manager; self = the employee's own record. */
+  access: "full" | "team" | "self";
 };
 
 /** One employee, if the viewer may see them; sensitive parts only for full access. */
@@ -277,7 +278,21 @@ export async function getEmployeeProfile(
   const scope = await employeeScope(ctx);
   if (scope.kind === "none") return null;
   if (scope.kind === "team" && !scope.ids.some((x) => x.equals(_id))) return null;
+  return buildProfile(ctx, _id, scope.kind === "all" ? "full" : "team");
+}
 
+/** The signed-in person's own employee record (any role), or null if not linked. */
+export async function getMyProfile(ctx: TenantContext): Promise<EmployeeProfile | null> {
+  await connectDb();
+  const own = await ownEmployeeId(ctx);
+  return own ? buildProfile(ctx, own, "self") : null;
+}
+
+async function buildProfile(
+  ctx: TenantContext,
+  _id: Types.ObjectId,
+  access: EmployeeProfile["access"],
+): Promise<EmployeeProfile | null> {
   const db = scoped(ctx);
   const e = (await db.findById(Employee, _id).lean()) as
     (EmployeeRaw & { _id: Types.ObjectId }) | null;
@@ -294,7 +309,8 @@ export async function getEmployeeProfile(
       .select("firstName lastName employeeCode")
       .sort({ firstName: 1 })
       .lean(),
-    scope.kind === "all" && accountHash
+    // Who else uses this account is an HR check: never shown to the employee themselves.
+    access === "full" && accountHash
       ? db
           .find(Employee, { "bank.account.hash": accountHash, _id: { $ne: _id } })
           .select("firstName lastName employeeCode")
@@ -305,7 +321,7 @@ export async function getEmployeeProfile(
     const o = ref ? list.find((x) => x.id === String(ref)) : undefined;
     return o ? { id: o.id, name: o.name } : null;
   };
-  const full = scope.kind === "all";
+  const full = access !== "team";
   return {
     id: String(e._id),
     employeeCode: e.employeeCode,
@@ -363,7 +379,7 @@ export async function getEmployeeProfile(
         }
       : null,
     onboardingState: e.onboarding?.state ?? "not_sent",
-    access: full ? "full" : "team",
+    access,
   };
 }
 

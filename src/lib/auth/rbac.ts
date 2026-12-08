@@ -24,6 +24,7 @@ export const PERMISSIONS = [
   "payroll:approve", // approve + lock
   "exports:run",
   "self:read", // own payslips, attendance, sales
+  "self:write", // own contact details and own documents (never bank/PAN: HR changes those)
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -47,6 +48,7 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
     "payroll:read",
     "exports:run",
     "self:read",
+    "self:write",
   ]),
   // Maker-checker (decided by the developer, Dec 2026): payroll_admin prepares the run
   // (draft → checks → review) but only the owner can approve + lock it.
@@ -61,6 +63,7 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
     "payroll:run",
     "exports:run",
     "self:read",
+    "self:write",
   ]),
   manager: new Set<Permission>([
     "team:read",
@@ -68,8 +71,9 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
     "leave:approve",
     "sales:approve",
     "self:read",
+    "self:write",
   ]),
-  employee: new Set<Permission>(["self:read"]),
+  employee: new Set<Permission>(["self:read", "self:write"]),
 };
 
 export function can(role: Role, permission: Permission): boolean {

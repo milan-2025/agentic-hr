@@ -1,4 +1,5 @@
-import { model, models, Schema } from "mongoose";
+import { model, Schema } from "mongoose";
+import { reuseModel } from "../reuse-model";
 
 export const AUTH_TOKEN_TYPES = ["verify_email", "reset_password"] as const;
 export type AuthTokenType = (typeof AUTH_TOKEN_TYPES)[number];
@@ -19,4 +20,4 @@ const authTokenSchema = new Schema(
 );
 
 const make = () => model("AuthToken", authTokenSchema);
-export const AuthToken = (models.AuthToken as ReturnType<typeof make> | undefined) ?? make();
+export const AuthToken = reuseModel("AuthToken", authTokenSchema, make);

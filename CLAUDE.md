@@ -370,11 +370,11 @@ logic first → build → `pnpm typecheck && pnpm lint && pnpm test && pnpm buil
 - [x] Seed script with a demo dealership
 
 ### Phase 1: Core HR  ⏱ ~1 week
-- [ ] Branches, departments, designations
-- [ ] Employee directory (search, filters, card view on mobile) + employee profile
-- [ ] Employee onboarding link: employee fills own details & uploads docs (S3)
-- [ ] Bulk import employees from Excel
-- [ ] Employee self-service home (`/me`)
+- [x] Branches, departments, designations
+- [x] Employee directory (search, filters, card view on mobile) + employee profile
+- [x] Employee onboarding link: employee fills own details & uploads docs (S3)
+- [x] Bulk import employees from Excel
+- [x] Employee self-service home (`/me`)
 
 ### Phase 2: Attendance & leave  ⏱ ~1–1.5 weeks
 - [ ] Shifts & holidays

@@ -62,3 +62,17 @@ export function formatIsoDate(iso: string | null | undefined): string {
   if (!m) return iso;
   return ddMmmYyyy(Number(m[3]), Number(m[2]), Number(m[1]));
 }
+
+/** "Good morning" / "Good afternoon" / "Good evening" by the hour in India (IST). */
+export function istGreeting(now: Date): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "numeric",
+      hourCycle: "h23",
+      timeZone: "Asia/Kolkata",
+    }).format(now),
+  );
+  if (hour >= 5 && hour < 12) return "Good morning";
+  if (hour >= 12 && hour < 17) return "Good afternoon";
+  return "Good evening";
+}

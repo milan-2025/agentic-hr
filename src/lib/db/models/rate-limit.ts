@@ -1,4 +1,5 @@
-import { model, models, Schema } from "mongoose";
+import { model, Schema } from "mongoose";
+import { reuseModel } from "../reuse-model";
 
 /** Fixed-window counters shared by all server instances. Rows expire via TTL. */
 const rateLimitSchema = new Schema({
@@ -8,4 +9,4 @@ const rateLimitSchema = new Schema({
 });
 
 const make = () => model("RateLimit", rateLimitSchema);
-export const RateLimit = (models.RateLimit as ReturnType<typeof make> | undefined) ?? make();
+export const RateLimit = reuseModel("RateLimit", rateLimitSchema, make);

@@ -1,4 +1,5 @@
-import { model, models, Schema } from "mongoose";
+import { model, Schema } from "mongoose";
+import { reuseModel } from "../reuse-model";
 import { tenantFields, tenantPlugin } from "../plugins/tenant";
 
 /**
@@ -21,5 +22,4 @@ onboardingLinkSchema.plugin(tenantPlugin);
 onboardingLinkSchema.index({ companyId: 1, employeeId: 1 });
 
 const make = () => model("OnboardingLink", onboardingLinkSchema);
-export const OnboardingLink =
-  (models.OnboardingLink as ReturnType<typeof make> | undefined) ?? make();
+export const OnboardingLink = reuseModel("OnboardingLink", onboardingLinkSchema, make);

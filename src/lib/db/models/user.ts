@@ -1,4 +1,5 @@
-import { model, models, Schema, type InferSchemaType } from "mongoose";
+import { model, Schema, type InferSchemaType } from "mongoose";
+import { reuseModel } from "../reuse-model";
 
 /** A login identity. Not tenant-scoped: one user can belong to many companies. */
 const userSchema = new Schema(
@@ -18,4 +19,4 @@ const userSchema = new Schema(
 export type UserRaw = InferSchemaType<typeof userSchema>;
 
 const make = () => model("User", userSchema);
-export const User = (models.User as ReturnType<typeof make> | undefined) ?? make();
+export const User = reuseModel("User", userSchema, make);

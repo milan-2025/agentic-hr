@@ -7,9 +7,17 @@ describe("RBAC matrix", () => {
     for (const p of PERMISSIONS) expect(can("owner", p)).toBe(true);
   });
 
-  it("employee can only read their own data", () => {
+  it("employee can only see and edit their own record", () => {
     const allowed = PERMISSIONS.filter((p) => can("employee", p));
-    expect(allowed).toEqual(["self:read"]);
+    expect(allowed).toEqual(["self:read", "self:write"]);
+  });
+
+  it("every role can use self-service, but only HR-side roles change other people", () => {
+    for (const r of ROLES) {
+      expect(can(r, "self:read"), r).toBe(true);
+      expect(can(r, "self:write"), r).toBe(true);
+    }
+    expect(ROLES.filter((r) => can(r, "employees:write"))).toEqual(["owner", "hr_admin"]);
   });
 
   it("only the owner can approve + lock payroll (maker-checker)", () => {

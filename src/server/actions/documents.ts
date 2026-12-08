@@ -15,6 +15,7 @@ import {
   requestUpload,
   type DocActor,
 } from "@/server/services/documents";
+import { ownEmployeeId } from "@/server/services/employee-queries";
 import { openOnboardingLink } from "@/server/services/onboarding";
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i);
@@ -29,6 +30,22 @@ export type UploadDone = { ok: true; document: DocumentItem } | { ok: false; mes
 async function resolveActor(
   input: unknown,
 ): Promise<{ actor: DocActor; employeeId: string; revalidate?: string }> {
+  // The employee's own record: the employee id is looked up from the session, never sent.
+  const asSelf = z.object({ companySlug: slugSchema, self: z.literal(true) }).safeParse(input);
+  if (asSelf.success) {
+    const ctx = await requireMember(asSelf.data.companySlug);
+    assertCan(ctx, "self:write");
+    const own = await ownEmployeeId(ctx);
+    if (!own) throw new DomainError("Your login isn't linked to an employee record yet.");
+    if (!(await rateLimit("upload", `user:${String(ctx.userId)}`))) {
+      throw new DomainError("Too many uploads in the last hour. Please try again later.");
+    }
+    return {
+      actor: { kind: "self", companyId: ctx.companyId, userId: ctx.userId },
+      employeeId: String(own),
+      revalidate: `/${ctx.companySlug}/me`,
+    };
+  }
   const asMember = z.object({ companySlug: slugSchema, employeeId: objectId }).safeParse(input);
   if (asMember.success) {
     const ctx = await requireMember(asMember.data.companySlug);
