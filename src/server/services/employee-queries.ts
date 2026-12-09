@@ -1,6 +1,7 @@
 import "server-only";
 import { Types } from "mongoose";
 import { can } from "@/lib/auth/rbac";
+import type { WorkMode } from "@/lib/attendance/schema";
 import { connectDb } from "@/lib/db/connect";
 import {
   AuditLog,
@@ -9,6 +10,7 @@ import {
   Department,
   Designation,
   Employee,
+  Shift,
   User,
 } from "@/lib/db/models";
 import { formatEmployeeCode } from "@/lib/employees/code";
@@ -234,6 +236,12 @@ export type EmployeeProfile = {
   manager: { id: string; name: string; employeeCode: string } | null;
   directReports: { id: string; name: string; employeeCode: string }[];
   hasLogin: boolean;
+  /** Attendance: where they work and their shift (the default shift unless they have one). */
+  work: {
+    mode: WorkMode;
+    wfhDays: number[];
+    shift: { id: string; name: string; startTime: string; endTime: string; isOwn: boolean } | null;
+  };
   /** Personal + statutory + bank are only filled for full access (not for managers). */
   personal: {
     dateOfBirth: string | null;
@@ -299,7 +307,7 @@ async function buildProfile(
   if (!e) return null;
 
   const accountHash = e.bank?.account?.hash;
-  const [opts, manager, reports, shared] = await Promise.all([
+  const [opts, manager, reports, shared, shift] = await Promise.all([
     orgOptions(ctx),
     e.managerId
       ? db.findById(Employee, e.managerId).select("firstName lastName employeeCode").lean()
@@ -316,6 +324,10 @@ async function buildProfile(
           .select("firstName lastName employeeCode")
           .lean()
       : [],
+    db
+      .findOne(Shift, e.shiftId ? { _id: e.shiftId } : { isDefault: true })
+      .select("name startTime endTime")
+      .lean(),
   ]);
   const pick = (list: OrgOption[], ref: Types.ObjectId | null | undefined) => {
     const o = ref ? list.find((x) => x.id === String(ref)) : undefined;
@@ -346,6 +358,19 @@ async function buildProfile(
       employeeCode: r.employeeCode,
     })),
     hasLogin: Boolean(e.userId),
+    work: {
+      mode: (e.workMode ?? "office") as WorkMode,
+      wfhDays: e.wfhDays ?? [],
+      shift: shift
+        ? {
+            id: String(shift._id),
+            name: shift.name,
+            startTime: shift.startTime,
+            endTime: shift.endTime,
+            isOwn: Boolean(e.shiftId),
+          }
+        : null,
+    },
     personal: full
       ? {
           dateOfBirth: e.dateOfBirth ?? null,

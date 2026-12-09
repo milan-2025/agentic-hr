@@ -37,7 +37,11 @@ describe("seedDemoDealership", () => {
     expect(members).toHaveLength(25);
     expect(members.filter((m) => m.role === "owner")).toHaveLength(1);
     // company.created + 24 member.joined + 13 org items + 25 employee.created
-    expect(await AuditLog.countDocuments({ companyId: company!._id })).toBe(1 + 24 + 13 + 25);
+    // + attendance setup: 2 branch locations, 1 extra shift, 5 work setups,
+    //   6 national holidays (this year + next) and 2 festival holidays
+    expect(await AuditLog.countDocuments({ companyId: company!._id })).toBe(
+      1 + 24 + 13 + 25 + (2 + 1 + 5 + 6 + 2),
+    );
     expect((await checkCredentials("hr@demo-motors.test", "pw-123456")).ok).toBe(true);
   });
 

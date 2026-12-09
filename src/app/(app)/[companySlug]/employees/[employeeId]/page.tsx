@@ -16,6 +16,8 @@ import { DOCUMENT_TYPES } from "@/lib/documents/rules";
 import { EMPLOYMENT_TYPE_LABELS, GENDER_LABELS } from "@/lib/employees/constants";
 import { formatDate, formatIsoDate } from "@/lib/format";
 import { formatAddress } from "@/lib/india/address";
+import { WEEKDAY_SHORT } from "@/lib/attendance/dates";
+import { WORK_MODE_LABELS } from "@/lib/attendance/schema";
 import { initials } from "@/lib/initials";
 import { employeeActivity, getEmployeeProfile } from "@/server/services/employee-queries";
 import { listDocuments } from "@/server/services/documents";
@@ -210,6 +212,29 @@ export default async function EmployeeProfilePage({
                 ) : null}
               </Field>
               <Field label="Work email">{e.workEmail}</Field>
+            </ProfileCard>
+            <ProfileCard title="Shift & work mode" editHref={edit("work")}>
+              <Field label="Shift">
+                {e.work.shift ? (
+                  <>
+                    {e.work.shift.name}{" "}
+                    <span className="num text-muted-foreground">
+                      {e.work.shift.startTime}–{e.work.shift.endTime}
+                    </span>
+                    {e.work.shift.isOwn ? null : (
+                      <span className="block text-xs text-muted-foreground">Company default</span>
+                    )}
+                  </>
+                ) : null}
+              </Field>
+              <Field label="Works">
+                {WORK_MODE_LABELS[e.work.mode].label}
+                {e.work.mode === "hybrid" && e.work.wfhDays.length ? (
+                  <span className="block text-xs text-muted-foreground">
+                    Home on {e.work.wfhDays.map((d) => WEEKDAY_SHORT[d]).join(", ")}
+                  </span>
+                ) : null}
+              </Field>
             </ProfileCard>
             {portalCard}
             {e.directReports.length > 0 ? (

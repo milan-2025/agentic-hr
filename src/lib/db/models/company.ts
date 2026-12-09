@@ -1,5 +1,6 @@
 import { model, Schema, type InferSchemaType } from "mongoose";
 import { reuseModel } from "../reuse-model";
+import { PAID_DAYS_BASES } from "@/lib/attendance/schema";
 import { STATE_CODES } from "@/lib/india/states";
 
 export const ROUNDING_MODES = ["nearest_rupee_half_up", "none"] as const;
@@ -19,6 +20,17 @@ const companySchema = new Schema(
       rounding: { type: String, enum: ROUNDING_MODES, default: "nearest_rupee_half_up" },
       payDay: { type: Number, min: 1, max: 31, default: 1 },
       cycle: { type: String, enum: ["monthly"], default: "monthly" },
+    },
+    /** Attendance rules (see attendanceSettingsSchema). Missing fields mean the defaults. */
+    attendanceSettings: {
+      paidDaysBasis: { type: String, enum: PAID_DAYS_BASES, default: "calendar" },
+      lateMarks: {
+        enabled: { type: Boolean, default: false },
+        perHalfDay: { type: Number, min: 1, max: 10, default: 3 },
+      },
+      sandwichRule: { type: Boolean, default: false },
+      wfhLimitPerMonth: { type: Number, min: 0, max: 31, default: null },
+      optionalHolidayQuota: { type: Number, min: 0, max: 10, default: 2 },
     },
     /** Employee codes: `${prefix}-${zero-padded number}`, e.g. DM-0001. */
     employeeCode: {

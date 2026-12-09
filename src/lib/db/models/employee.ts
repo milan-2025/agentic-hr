@@ -1,3 +1,4 @@
+import { WORK_MODES } from "@/lib/attendance/schema";
 import { model, Schema, type InferSchemaType } from "mongoose";
 import { reuseModel } from "../reuse-model";
 import {
@@ -63,6 +64,11 @@ const employeeSchema = new Schema(
     departmentId: { type: Schema.Types.ObjectId, ref: "Department", default: null },
     designationId: { type: Schema.Types.ObjectId, ref: "Designation", default: null },
     managerId: { type: Schema.Types.ObjectId, ref: "Employee", default: null },
+    /** Attendance: where they work and on which shift (null = company default). */
+    workMode: { type: String, enum: WORK_MODES, default: "office" },
+    /** Hybrid only: weekdays worked from home (0 = Sunday). */
+    wfhDays: { type: [Number], default: [] },
+    shiftId: { type: Schema.Types.ObjectId, ref: "Shift", default: null },
 
     currentAddress: { type: addressSchema, default: null },
     permanentAddress: { type: addressSchema, default: null },

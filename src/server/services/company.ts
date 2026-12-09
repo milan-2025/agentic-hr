@@ -5,6 +5,7 @@ import { roleSchema, type Role } from "@/lib/auth/roles";
 import { connectDb } from "@/lib/db/connect";
 import { Company, Membership } from "@/lib/db/models";
 import { withTransaction } from "@/lib/db/transaction";
+import { ensureDefaultShift } from "./attendance-setup";
 import type { StateCode } from "@/lib/india/states";
 import { scoped, type TenantContext } from "@/lib/tenant";
 import { defaultCodePrefix } from "@/lib/employees/code";
@@ -53,6 +54,7 @@ export async function createCompany(
         role: "owner",
       };
       await scoped(ctx).create(Membership, { userId: user.id, role: "owner" }, { session });
+      await ensureDefaultShift(ctx, session);
       await writeAudit(
         ctx,
         {

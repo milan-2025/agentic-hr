@@ -11,6 +11,7 @@ export type NavIcon =
   | "employees"
   | "organisation"
   | "attendance"
+  | "attendance-setup"
   | "leave"
   | "payroll"
   | "sales"
@@ -113,6 +114,13 @@ const ADMIN_GROUPS: { label: string; items: ItemDef[] }[] = [
         label: "Organisation",
         path: "settings/organisation",
         icon: "organisation",
+        anyOf: ["org:write"],
+      },
+      {
+        key: "attendance-setup",
+        label: "Attendance setup",
+        path: "settings/attendance",
+        icon: "attendance-setup",
         anyOf: ["org:write"],
       },
       {

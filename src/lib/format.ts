@@ -76,3 +76,23 @@ export function istGreeting(now: Date): string {
   if (hour >= 12 && hour < 17) return "Good afternoon";
   return "Good evening";
 }
+
+const timeFormat = new Intl.DateTimeFormat("en-IN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: "Asia/Kolkata",
+});
+
+/** "09:32 am" in Asia/Kolkata. */
+export function formatTime(d: Date): string {
+  return timeFormat.format(d).toLowerCase();
+}
+
+/** 545 → "9 h 5 min"; 40 → "40 min". */
+export function formatMinutes(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}

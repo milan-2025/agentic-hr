@@ -9,3 +9,5 @@ export { Branch, Department, Designation } from "./org";
 export { Employee } from "./employee";
 export { EmployeeDocument } from "./document";
 export { OnboardingLink } from "./onboarding-link";
+export { Holiday, Shift } from "./attendance-setup";
+export { AttendanceDay, AttendanceRequest } from "./attendance";

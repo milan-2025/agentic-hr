@@ -32,6 +32,7 @@ describe("buildNav", () => {
       "rules",
       "recruitment",
       "organisation",
+      "attendance-setup",
       "members",
       "settings",
       "me",

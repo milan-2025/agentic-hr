@@ -26,6 +26,37 @@ describe("reuseModel", () => {
     expect(new model({ source: "self" }).validateSync()).toBeUndefined();
   });
 
+  it("keeps the model when the same file is loaded twice with an identical schema", () => {
+    // Next loads models once for route handlers and once for server components; swapping
+    // the model between them left queries on the first one hanging forever.
+    const def = () =>
+      new Schema({
+        email: { type: String, required: true },
+        roles: [{ type: String, enum: ["a", "b"] }],
+        geo: new Schema({ lat: Number }, { _id: false }),
+      }).index({ email: 1 }, { unique: true });
+    const first = reuseModel(NAME, def(), make(def()));
+    expect(reuseModel(NAME, def(), make(def()))).toBe(first);
+  });
+
+  it("does recompile when a field, an array enum, a nested field or an index changes", async () => {
+    const { schemaFingerprint } = await import("@/lib/db/reuse-model");
+    const base = schemaFingerprint(
+      new Schema({ a: String, tags: [{ type: String, enum: ["x"] }] }),
+    );
+    for (const changed of [
+      new Schema({ a: String, b: Number, tags: [{ type: String, enum: ["x"] }] }),
+      new Schema({ a: String, tags: [{ type: String, enum: ["x", "y"] }] }),
+      new Schema({ a: Number, tags: [{ type: String, enum: ["x"] }] }),
+      new Schema({ a: String, tags: [{ type: String, enum: ["x"] }] }).index({ a: 1 }),
+    ]) {
+      expect(schemaFingerprint(changed)).not.toBe(base);
+    }
+    expect(
+      schemaFingerprint(new Schema({ g: new Schema({ lat: Number }, { _id: false }) })),
+    ).not.toBe(schemaFingerprint(new Schema({ g: new Schema({ lng: Number }, { _id: false }) })));
+  });
+
   it("in production, always keeps the first compiled model", () => {
     vi.stubEnv("NODE_ENV", "production");
     const v1 = new Schema({ a: String });

@@ -115,7 +115,7 @@ export function MemberList({
   canManage: boolean;
 }) {
   return (
-    <Stagger className="grid gap-2" stagger={0.03}>
+    <Stagger className="grid grid-cols-1 gap-2" stagger={0.03}>
       {members.map((m) => {
         // You can edit someone only if you can assign both their current role and others.
         const editable = canManage && !m.isYou && assignable.includes(m.role);

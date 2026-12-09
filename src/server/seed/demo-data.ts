@@ -4,6 +4,7 @@ import type { StateCode } from "@/lib/india/states";
 /**
  * Demo dealership used by `pnpm seed`. Pure data, extended phase by phase:
  *   Phase 1 → branches, departments, designations, employee records for these people ✓
+ *   Phase 2 → shifts, holidays, office locations, work modes
  *   Phase 3 → salary plans;  Phase 4 → products + 6 months of sales;  Phase 5 → snapshots
  * Emails use the reserved `.test` TLD, so nothing is ever delivered to a real inbox.
  */
@@ -246,3 +247,43 @@ export const DEMO_PEOPLE: DemoPerson[] = [
 export function demoEmail(p: Pick<DemoPerson, "handle">): string {
   return `${p.handle}@${DEMO_EMAIL_DOMAIN}`;
 }
+
+/**
+ * Office locations: approximate city-centre coordinates, for the demo only. Real companies
+ * set theirs from the showroom with "Use my current location".
+ */
+export const DEMO_BRANCH_GEO: Record<DemoBranch, { lat: number; lng: number }> = {
+  Ludhiana: { lat: 30.901, lng: 75.8573 },
+  Jalandhar: { lat: 31.326, lng: 75.5762 },
+};
+
+export const DEMO_EXTRA_SHIFT = {
+  name: "Showroom late shift",
+  startTime: "11:00",
+  endTime: "20:00",
+  graceMinutes: 10,
+  fullDayMinutes: 480,
+  halfDayMinutes: 240,
+  weeklyOffs: [{ weekday: 0, weeks: "all" as const }],
+};
+
+/** Work setups that differ from "office, default shift". */
+export const DEMO_WORK: Record<
+  string,
+  { workMode: "hybrid" | "field" | "office"; wfhDays?: number[]; lateShift?: boolean }
+> = {
+  hr: { workMode: "hybrid", wfhDays: [5] }, // Friday from home
+  payroll: { workMode: "hybrid", wfhDays: [4, 5] },
+  karan: { workMode: "field" },
+  deepak: { workMode: "field" },
+  pooja: { workMode: "office", lateShift: true },
+};
+
+/**
+ * Demo festival holidays. Festival dates change every year and by state: real companies
+ * enter their own (only 26 Jan, 15 Aug and 2 Oct are fixed national dates).
+ */
+export const DEMO_FESTIVALS: { date: string; name: string; optional: boolean }[] = [
+  { date: "2027-01-13", name: "Lohri", optional: false },
+  { date: "2027-04-14", name: "Baisakhi", optional: true },
+];

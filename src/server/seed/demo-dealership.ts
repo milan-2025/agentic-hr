@@ -6,16 +6,28 @@ import { Company, Membership, User } from "@/lib/db/models";
 import { withTransaction } from "@/lib/db/transaction";
 import { storage } from "@/lib/storage";
 import { scoped, type TenantContext } from "@/lib/tenant";
+import { istDateOf } from "@/lib/attendance/dates";
+import {
+  addNationalHolidays,
+  saveHoliday,
+  saveShift,
+  setBranchLocation,
+  updateEmployeeWorkSetup,
+} from "@/server/services/attendance-setup";
 import { createCompany } from "@/server/services/company";
 import { createEmployee } from "@/server/services/employees";
 import { saveOrgItem } from "@/server/services/org";
 import {
+  DEMO_BRANCH_GEO,
   DEMO_BRANCHES,
   DEMO_COMPANY,
   DEMO_DEPARTMENTS,
   DEMO_DESIGNATIONS,
   DEMO_EMAIL_DOMAIN,
+  DEMO_EXTRA_SHIFT,
+  DEMO_FESTIVALS,
   DEMO_PEOPLE,
+  DEMO_WORK,
   demoDepartment,
   demoEmail,
   demoJoiningDate,
@@ -37,6 +49,10 @@ const TENANT_COLLECTIONS = [
   "employees",
   "documents",
   "onboardinglinks",
+  "shifts",
+  "holidays",
+  "attendancedays",
+  "attendancerequests",
 ] as const;
 
 /**
@@ -79,7 +95,7 @@ async function resetDemo(): Promise<void> {
 async function seedOrgAndEmployees(
   ctx: TenantContext,
   users: Map<string, mongoose.Types.ObjectId>,
-): Promise<void> {
+): Promise<{ branchIds: Map<string, string>; employeeIds: Map<string, string> }> {
   const branchIds = new Map<string, string>();
   for (const b of DEMO_BRANCHES) {
     const { id } = await saveOrgItem(ctx, "branch", {
@@ -125,6 +141,33 @@ async function seedOrgAndEmployees(
     });
     employeeIds.set(p.handle, id);
   }
+  return { branchIds, employeeIds };
+}
+
+/** Phase 2: a second shift, holidays, office locations and a few hybrid / field staff. */
+async function seedAttendanceSetup(
+  ctx: TenantContext,
+  ids: { branchIds: Map<string, string>; employeeIds: Map<string, string> },
+  now: Date,
+): Promise<void> {
+  for (const [name, id] of ids.branchIds) {
+    const geo = DEMO_BRANCH_GEO[name as keyof typeof DEMO_BRANCH_GEO];
+    if (geo) await setBranchLocation(ctx, id, { ...geo, radiusM: 200, mode: "flag" });
+  }
+  const { id: lateShiftId } = await saveShift(ctx, DEMO_EXTRA_SHIFT);
+  for (const [handle, w] of Object.entries(DEMO_WORK)) {
+    const employeeId = ids.employeeIds.get(handle);
+    if (!employeeId) continue;
+    await updateEmployeeWorkSetup(ctx, employeeId, {
+      workMode: w.workMode,
+      wfhDays: w.wfhDays ?? [],
+      shiftId: w.lateShift ? lateShiftId : undefined,
+    });
+  }
+  const year = Number(istDateOf(now).slice(0, 4));
+  await addNationalHolidays(ctx, year);
+  await addNationalHolidays(ctx, year + 1);
+  for (const f of DEMO_FESTIVALS) await saveHoliday(ctx, { ...f, branchIds: [] });
 }
 
 export async function seedDemoDealership(opts: {
@@ -167,7 +210,8 @@ export async function seedDemoDealership(opts: {
     userId: ownerId,
     role: "owner",
   };
-  await seedOrgAndEmployees(ctx, users);
+  const ids = await seedOrgAndEmployees(ctx, users);
+  await seedAttendanceSetup(ctx, ids, now);
 
   await withTransaction(async (session) => {
     const db = scoped(ctx);

@@ -25,7 +25,7 @@ export default async function MembersPage({
   const assignable = [...assignableRoles(ctx.role)];
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-8">
+    <div className="mx-auto grid w-full max-w-4xl grid-cols-1 gap-8">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Members</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -43,7 +43,7 @@ export default async function MembersPage({
         </section>
       ) : null}
 
-      <section className="grid gap-3">
+      <section className="grid grid-cols-1 gap-3">
         <h2 className="font-medium">
           Team <span className="num text-muted-foreground">· {members.length}</span>
         </h2>
@@ -56,7 +56,7 @@ export default async function MembersPage({
       </section>
 
       {canInvite && invites.length > 0 ? (
-        <section className="grid gap-3">
+        <section className="grid grid-cols-1 gap-3">
           <h2 className="font-medium">
             Pending invites <span className="num text-muted-foreground">· {invites.length}</span>
           </h2>

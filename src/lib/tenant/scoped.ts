@@ -10,6 +10,8 @@ import type { TenantContext } from "./context";
 
 type TenantDoc = { companyId: Types.ObjectId };
 type Opts = { session?: ClientSession };
+/** `upsert` inserts when nothing matches: companyId comes from the forced filter, createdBy is stamped. */
+type WriteOpts = Opts & { upsert?: boolean };
 type NewDoc<T> = Omit<Partial<T>, "companyId" | "createdBy">;
 
 /**
@@ -39,6 +41,14 @@ export function scoped(ctx: TenantContext) {
         delete copy.createdBy;
         u[op] = copy;
       }
+    }
+    return u as UpdateQuery<T>;
+  }
+
+  function writeUpdate<T>(update: UpdateQuery<T>, upsert: boolean): UpdateQuery<T> {
+    const u = cleanUpdate(update) as Record<string, unknown>;
+    if (upsert) {
+      u.$setOnInsert = { ...((u.$setOnInsert as object | undefined) ?? {}), createdBy: ctx.userId };
     }
     return u as UpdateQuery<T>;
   }
@@ -83,10 +93,11 @@ export function scoped(ctx: TenantContext) {
       model: Model<T>,
       filter: QueryFilter<T>,
       update: UpdateQuery<T>,
-      opts: Opts = {},
+      opts: WriteOpts = {},
     ) {
-      return model.updateOne(where(filter), cleanUpdate(update), {
+      return model.updateOne(where(filter), writeUpdate(update, !!opts.upsert), {
         session: opts.session ?? undefined,
+        upsert: !!opts.upsert,
       });
     },
 
@@ -105,10 +116,11 @@ export function scoped(ctx: TenantContext) {
       model: Model<T>,
       filter: QueryFilter<T>,
       update: UpdateQuery<T>,
-      opts: Opts = {},
+      opts: WriteOpts = {},
     ) {
-      return model.findOneAndUpdate(where(filter), cleanUpdate(update), {
+      return model.findOneAndUpdate(where(filter), writeUpdate(update, !!opts.upsert), {
         session: opts.session ?? undefined,
+        upsert: !!opts.upsert,
         returnDocument: "after",
         runValidators: true,
       });

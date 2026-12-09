@@ -5,9 +5,11 @@ import { notFound } from "next/navigation";
 import { EmployeeBankForm, EmployeeStatutoryForm } from "@/components/employees/bank-tax-forms";
 import { EmployeeJobForm } from "@/components/employees/job-form";
 import { EmployeePersonalForm } from "@/components/employees/personal-form";
+import { WorkSetupForm } from "@/components/employees/work-setup-form";
 import { AccessDenied } from "@/components/shared/access-denied";
 import { requireMember } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/rbac";
+import { listShifts } from "@/server/services/attendance-setup";
 import {
   getEmployeeProfile,
   managerOptions,
@@ -22,6 +24,7 @@ const SECTIONS = {
   personal: { title: "Edit personal details", tab: "?tab=personal" },
   statutory: { title: "Edit tax & statutory IDs", tab: "?tab=bank-tax" },
   bank: { title: "Change bank account", tab: "?tab=bank-tax" },
+  work: { title: "Edit shift & work mode", tab: "" },
 } as const;
 
 export default async function EditEmployeeSectionPage({
@@ -68,6 +71,21 @@ export default async function EditEmployeeSectionPage({
         companySlug={ctx.companySlug}
         employeeId={e.id}
         statutory={e.statutory}
+        cancelHref={back}
+      />
+    );
+  } else if (key === "work") {
+    const shifts = (await listShifts(ctx)).filter((s) => !s.archived);
+    form = (
+      <WorkSetupForm
+        companySlug={ctx.companySlug}
+        employeeId={e.id}
+        work={{
+          mode: e.work.mode,
+          wfhDays: e.work.wfhDays,
+          shiftId: e.work.shift?.isOwn ? e.work.shift.id : null,
+        }}
+        shifts={shifts}
         cancelHref={back}
       />
     );

@@ -1,5 +1,6 @@
 import { model, Schema } from "mongoose";
 import { reuseModel } from "../reuse-model";
+import { GEOFENCE_MODES } from "@/lib/attendance/schema";
 import { STATE_CODES } from "@/lib/india/states";
 import { tenantFields, tenantPlugin } from "../plugins/tenant";
 
@@ -17,6 +18,19 @@ const branchSchema = new Schema(
     city: { type: String, trim: true, maxlength: 80, default: null },
     address: { type: String, trim: true, maxlength: 300, default: null },
     isHeadOffice: { type: Boolean, default: false },
+    /** Office location for check-in. Null = not set (no distance check possible). */
+    geo: {
+      type: new Schema(
+        {
+          lat: { type: Number, required: true },
+          lng: { type: Number, required: true },
+          radiusM: { type: Number, required: true, min: 50, max: 2000 },
+          mode: { type: String, enum: GEOFENCE_MODES, required: true },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
     archivedAt: { type: Date, default: null },
   },
   { timestamps: true },

@@ -25,6 +25,8 @@ export const RATE_LIMITS = {
   invite: { limit: 50, windowMs: 60 * 60 * 1000 },
   /** Public onboarding-link requests (page actions, uploads) per IP. */
   onboarding: { limit: 200, windowMs: 60 * 60 * 1000 },
+  /** Check-ins / check-outs per employee (a normal day needs 2–6). */
+  punch: { limit: 30, windowMs: 60 * 60 * 1000 },
   /** Signed upload URLs handed out per company (HR side). */
   upload: { limit: 300, windowMs: 60 * 60 * 1000 },
 } satisfies Record<string, RateLimitRule>;

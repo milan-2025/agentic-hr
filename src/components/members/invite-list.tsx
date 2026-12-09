@@ -32,7 +32,7 @@ export function InviteList({
   invites: InviteRow[];
 }) {
   return (
-    <ul className="grid gap-2">
+    <ul className="grid grid-cols-1 gap-2">
       {invites.map((i) => (
         <li
           key={i.inviteId}
