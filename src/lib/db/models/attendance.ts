@@ -117,3 +117,55 @@ export const AttendanceRequest = reuseModel(
   attendanceRequestSchema,
   makeRequest,
 );
+
+export const TIMESHEET_STATUSES = ["draft", "submitted", "approved", "returned"] as const;
+
+/**
+ * One employee's timesheet for one week (Monday first). Filled day by day, submitted for
+ * the week, approved or sent back by the manager. Hours here never drive pay: attendance
+ * does. A forgotten check-out is fixed through `leftAt`, which becomes a regularize
+ * request (`requestIds`) on submit and is decided together with the week.
+ */
+const timesheetWeekSchema = new Schema(
+  {
+    ...tenantFields,
+    employeeId: { type: Schema.Types.ObjectId, ref: "Employee", required: true },
+    weekStart: { type: String, required: true }, // a Monday, "YYYY-MM-DD"
+    status: { type: String, enum: TIMESHEET_STATUSES, default: "draft" },
+    entries: {
+      type: [
+        new Schema({
+          date: { type: String, required: true },
+          category: { type: String, required: true, maxlength: 40 },
+          minutes: { type: Number, required: true, min: 5, max: 960 },
+          note: { type: String, default: null, maxlength: 200 },
+        }),
+      ],
+      default: [],
+    },
+    /** "What time did you leave?" for days with a check-in but no check-out. */
+    leftAt: {
+      type: [
+        new Schema(
+          { date: { type: String, required: true }, time: { type: String, required: true } },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    requestIds: { type: [Schema.Types.ObjectId], ref: "AttendanceRequest", default: [] },
+    submittedAt: { type: Date, default: null },
+    decidedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    decidedAt: { type: Date, default: null },
+    /** The manager's note, required when sending back. */
+    comment: { type: String, default: null, maxlength: 300 },
+  },
+  { timestamps: true },
+);
+timesheetWeekSchema.plugin(tenantPlugin);
+timesheetWeekSchema.index({ companyId: 1, employeeId: 1, weekStart: 1 }, { unique: true });
+timesheetWeekSchema.index({ companyId: 1, status: 1 });
+export type TimesheetWeekRaw = InferSchemaType<typeof timesheetWeekSchema>;
+
+const makeTimesheet = () => model("TimesheetWeek", timesheetWeekSchema);
+export const TimesheetWeek = reuseModel("TimesheetWeek", timesheetWeekSchema, makeTimesheet);

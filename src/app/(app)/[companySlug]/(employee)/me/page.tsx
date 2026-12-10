@@ -19,6 +19,7 @@ import { formatIsoDate, istGreeting } from "@/lib/format";
 import { initials } from "@/lib/initials";
 import { listDocuments } from "@/server/services/documents";
 import { getMyProfile } from "@/server/services/employee-queries";
+import { myTimesheetNudge } from "@/server/services/timesheets";
 
 export const metadata: Metadata = { title: "My space" };
 
@@ -29,12 +30,6 @@ const SOON = [
     icon: IndianRupee,
     title: "This month's pay",
     body: "Your salary and commission, explained line by line, once payroll runs.",
-  },
-  {
-    key: "attendance",
-    icon: CalendarCheck,
-    title: "Attendance & leave",
-    body: "Check in from your phone and see your leave balance.",
   },
   {
     key: "sales",
@@ -52,6 +47,7 @@ export default async function MyHomePage({ params }: PageProps<"/[companySlug]/m
   if (!me) return <NotLinked companyName={ctx.companyName} />;
 
   const docs = await listDocuments(ctx.companyId, me.id);
+  const nudge = await myTimesheetNudge(ctx, new Date());
   const { items, percent } = profileCompleteness({
     dateOfBirth: me.personal?.dateOfBirth ?? null,
     currentAddress: me.personal?.currentAddress ?? null,
@@ -128,12 +124,34 @@ export default async function MyHomePage({ params }: PageProps<"/[companySlug]/m
       </section>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Link
+          href={`${base}/${nudge?.returned || nudge?.missingDays ? "timesheet" : "attendance"}`}
+          className="ahr-fade-up ahr-stagger-item grid content-start gap-2 rounded-2xl border bg-card p-4 transition-colors hover:bg-accent/50"
+          style={{ "--ahr-i": 2 } as CSSProperties}
+        >
+          <span className="flex items-center justify-between">
+            <CalendarCheck className="size-5 text-positive" />
+            {nudge?.returned || nudge?.missingDays ? (
+              <span className="rounded-full bg-review/15 px-2 py-0.5 text-[11px] text-review">
+                To do
+              </span>
+            ) : null}
+          </span>
+          <span className="font-medium">Attendance</span>
+          <span className="text-sm text-muted-foreground">
+            {nudge?.returned
+              ? "Your manager sent this week's timesheet back. Have a look."
+              : nudge?.missingDays
+                ? `Fill your timesheet: ${nudge.missingDays} day${nudge.missingDays === 1 ? "" : "s"} this week still empty.`
+                : "Check in, see your month, and ask your manager for fixes."}
+          </span>
+        </Link>
         {SOON.map((c, i) => (
           <Link
             key={c.key}
             href={`${base}/${c.key}`}
             className="ahr-fade-up ahr-stagger-item grid content-start gap-2 rounded-2xl border bg-card p-4 transition-colors hover:bg-accent/50"
-            style={{ "--ahr-i": i + 2 } as CSSProperties}
+            style={{ "--ahr-i": i + 3 } as CSSProperties}
           >
             <span className="flex items-center justify-between">
               <c.icon className="size-5 text-positive" />

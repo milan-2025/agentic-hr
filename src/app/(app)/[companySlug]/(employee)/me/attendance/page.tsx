@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Send } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardList, Send } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -112,16 +112,23 @@ export default async function MyAttendancePage({
           <h1 className="text-2xl font-semibold tracking-tight">Attendance</h1>
           <p className="text-sm text-muted-foreground">Check in, see your month, ask for fixes.</p>
         </div>
-        <RequestDialog
-          companySlug={ctx.companySlug}
-          defaultKind="wfh"
-          defaultDate={addDays(today, 1)}
-          trigger={
-            <Button variant="outline">
-              <Send /> Ask manager
-            </Button>
-          }
-        />
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href={`/${ctx.companySlug}/me/timesheet`}>
+              <ClipboardList /> Timesheet
+            </Link>
+          </Button>
+          <RequestDialog
+            companySlug={ctx.companySlug}
+            defaultKind="wfh"
+            defaultDate={addDays(today, 1)}
+            trigger={
+              <Button variant="outline">
+                <Send /> Ask manager
+              </Button>
+            }
+          />
+        </div>
       </header>
 
       <div className="ahr-fade-up ahr-stagger-item" style={{ "--ahr-i": 1 } as CSSProperties}>

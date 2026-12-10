@@ -23,7 +23,7 @@ test("home greets the employee and shows what's missing from their profile", asy
   await expect(page.getByText(/^Good (morning|afternoon|evening),$/)).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Aman" })).toBeVisible();
   await expect(page.getByRole("img", { name: /Profile \d+% complete/ })).toBeVisible();
-  await expect(page.getByText("Coming soon")).toHaveCount(3);
+  await expect(page.getByText("Coming soon")).toHaveCount(2);
   await expectNoHorizontalOverflow(page);
 });
 

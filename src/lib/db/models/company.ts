@@ -1,6 +1,6 @@
 import { model, Schema, type InferSchemaType } from "mongoose";
 import { reuseModel } from "../reuse-model";
-import { PAID_DAYS_BASES } from "@/lib/attendance/schema";
+import { PAID_DAYS_BASES, TIMESHEET_MODES } from "@/lib/attendance/schema";
 import { STATE_CODES } from "@/lib/india/states";
 
 export const ROUNDING_MODES = ["nearest_rupee_half_up", "none"] as const;
@@ -31,6 +31,10 @@ const companySchema = new Schema(
       sandwichRule: { type: Boolean, default: false },
       wfhLimitPerMonth: { type: Number, min: 0, max: 31, default: null },
       optionalHolidayQuota: { type: Number, min: 0, max: 10, default: 2 },
+      timesheets: {
+        mode: { type: String, enum: TIMESHEET_MODES, default: "wfh_field" },
+        categories: { type: [String], default: undefined },
+      },
     },
     /** Employee codes: `${prefix}-${zero-padded number}`, e.g. DM-0001. */
     employeeCode: {

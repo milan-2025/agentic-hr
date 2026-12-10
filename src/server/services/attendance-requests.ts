@@ -1,5 +1,5 @@
 import "server-only";
-import { Types } from "mongoose";
+import { Types, type ClientSession } from "mongoose";
 import { writeAudit } from "@/lib/audit";
 import { can } from "@/lib/auth/rbac";
 import { addDays, istDateOf, istInstant, toMinutes } from "@/lib/attendance/dates";
@@ -11,7 +11,7 @@ import {
   type AttendanceRequestKind,
 } from "@/lib/attendance/requests";
 import { connectDb } from "@/lib/db/connect";
-import { AttendanceDay, AttendanceRequest, Employee } from "@/lib/db/models";
+import { AttendanceDay, AttendanceRequest, Employee, TimesheetWeek } from "@/lib/db/models";
 import { withTransaction } from "@/lib/db/transaction";
 import { scoped, type TenantContext } from "@/lib/tenant";
 import { DomainError, ForbiddenError } from "@/server/errors";
@@ -168,9 +168,18 @@ export async function listPendingRequests(ctx: TenantContext): Promise<RequestRo
   const filter: Record<string, unknown> = { status: "pending" };
   if (scope.kind === "team") filter.employeeId = { $in: scope.ids };
   const db = scoped(ctx);
+  // Check-out fixes sent with a timesheet are decided together with the week.
+  const inTimesheets = new Set(
+    (
+      await db
+        .find(TimesheetWeek, { status: "submitted", "requestIds.0": { $exists: true } })
+        .select("requestIds")
+        .lean()
+    ).flatMap((t) => t.requestIds.map(String)),
+  );
   const rows = (
     (await db.find(AttendanceRequest, filter).sort({ date: 1 }).limit(200).lean()) as RequestDoc[]
-  ).filter((r) => !own?.equals(r.employeeId));
+  ).filter((r) => !own?.equals(r.employeeId) && !inTimesheets.has(String(r._id)));
   const emps = await db
     .find(Employee, { _id: { $in: rows.map((r) => r.employeeId) } })
     .select("firstName lastName employeeCode")
@@ -204,105 +213,121 @@ export async function decideRequest(
   await assertCanManage(ctx, r.employeeId);
 
   await withTransaction(async (session) => {
-    const claimed = await db.updateOne(
-      AttendanceRequest,
-      { _id: r._id, status: "pending" },
-      {
-        $set: {
-          status: approve ? "approved" : "rejected",
-          decidedBy: ctx.userId,
-          decidedAt: now,
-          decisionNote: note,
-        },
-      },
-      { session },
-    );
-    if (claimed.modifiedCount === 0) throw new DomainError("This request was already decided.");
-
-    let before: unknown = null;
-    if (approve) {
-      const day = await db
-        .findOne(AttendanceDay, { employeeId: r.employeeId, date: r.date }, { session })
-        .lean();
-      before = day
-        ? { punches: day.punches.map((p) => ({ at: p.at, kind: p.kind })), mode: day.mode }
-        : null;
-      if (r.kind === "regularize" && r.inTime && r.outTime) {
-        const inAt = istInstant(r.date, r.inTime);
-        // An out time earlier than the in time is the next morning (night shifts).
-        const outDate = toMinutes(r.outTime) <= toMinutes(r.inTime) ? addDays(r.date, 1) : r.date;
-        const outAt = istInstant(outDate, r.outTime);
-        const manual = (at: Date, kind: "in" | "out") => ({
-          at,
-          kind,
-          source: "manual",
-          location: null,
-          ip: null,
-          by: ctx.userId,
-        });
-        await db.findOneAndUpdate(
-          AttendanceDay,
-          { employeeId: r.employeeId, date: r.date },
-          {
-            $set: {
-              punches: [manual(inAt, "in"), manual(outAt, "out")],
-              // The corrected times replace an outside-office check-in too.
-              ...(day?.review?.state === "pending"
-                ? {
-                    review: {
-                      state: "approved",
-                      reason: "Corrected times approved",
-                      by: ctx.userId,
-                      at: now,
-                    },
-                  }
-                : {}),
-            },
-            $setOnInsert: { mode: "office" },
-          },
-          { upsert: true, session },
-        );
-      } else if (r.kind === "wfh" || r.kind === "on_duty") {
-        const mode = r.kind === "wfh" ? "wfh" : "field";
-        await db.updateOne(
-          AttendanceDay,
-          { employeeId: r.employeeId, date: r.date },
-          {
-            $set: {
-              mode,
-              ...(day?.review?.state === "pending"
-                ? {
-                    review: {
-                      state: "approved",
-                      reason: `${mode === "wfh" ? "WFH" : "Field day"} approved`,
-                      by: ctx.userId,
-                      at: now,
-                    },
-                  }
-                : {}),
-            },
-          },
-          { session },
-        );
-      }
-    }
-    await writeAudit(
-      ctx,
-      {
-        action: "attendance.request_decided",
-        entityType: "employee",
-        entityId: String(r.employeeId),
-        before,
-        after: {
-          approved: approve,
-          kind: r.kind,
-          date: r.date,
-          inTime: r.inTime,
-          outTime: r.outTime,
-        },
-        meta: { requestId: id, note },
-      },
-      { session },
-    );
+    await applyRequestDecision(ctx, r, approve, note, now, session);
   });
+}
+
+/**
+ * Claims a pending request and applies it, inside the caller's transaction (a request on
+ * its own, or the "left at" fixes of a timesheet decided together with the week).
+ */
+export async function applyRequestDecision(
+  ctx: TenantContext,
+  r: RequestDoc,
+  approve: boolean,
+  note: string | null,
+  now: Date,
+  session: ClientSession,
+): Promise<void> {
+  const db = scoped(ctx);
+  const claimed = await db.updateOne(
+    AttendanceRequest,
+    { _id: r._id, status: "pending" },
+    {
+      $set: {
+        status: approve ? "approved" : "rejected",
+        decidedBy: ctx.userId,
+        decidedAt: now,
+        decisionNote: note,
+      },
+    },
+    { session },
+  );
+  if (claimed.modifiedCount === 0) throw new DomainError("This request was already decided.");
+
+  let before: unknown = null;
+  if (approve) {
+    const day = await db
+      .findOne(AttendanceDay, { employeeId: r.employeeId, date: r.date }, { session })
+      .lean();
+    before = day
+      ? { punches: day.punches.map((p) => ({ at: p.at, kind: p.kind })), mode: day.mode }
+      : null;
+    if (r.kind === "regularize" && r.inTime && r.outTime) {
+      const inAt = istInstant(r.date, r.inTime);
+      // An out time earlier than the in time is the next morning (night shifts).
+      const outDate = toMinutes(r.outTime) <= toMinutes(r.inTime) ? addDays(r.date, 1) : r.date;
+      const outAt = istInstant(outDate, r.outTime);
+      const manual = (at: Date, kind: "in" | "out") => ({
+        at,
+        kind,
+        source: "manual",
+        location: null,
+        ip: null,
+        by: ctx.userId,
+      });
+      await db.findOneAndUpdate(
+        AttendanceDay,
+        { employeeId: r.employeeId, date: r.date },
+        {
+          $set: {
+            punches: [manual(inAt, "in"), manual(outAt, "out")],
+            // The corrected times replace an outside-office check-in too.
+            ...(day?.review?.state === "pending"
+              ? {
+                  review: {
+                    state: "approved",
+                    reason: "Corrected times approved",
+                    by: ctx.userId,
+                    at: now,
+                  },
+                }
+              : {}),
+          },
+          $setOnInsert: { mode: "office" },
+        },
+        { upsert: true, session },
+      );
+    } else if (r.kind === "wfh" || r.kind === "on_duty") {
+      const mode = r.kind === "wfh" ? "wfh" : "field";
+      await db.updateOne(
+        AttendanceDay,
+        { employeeId: r.employeeId, date: r.date },
+        {
+          $set: {
+            mode,
+            ...(day?.review?.state === "pending"
+              ? {
+                  review: {
+                    state: "approved",
+                    reason: `${mode === "wfh" ? "WFH" : "Field day"} approved`,
+                    by: ctx.userId,
+                    at: now,
+                  },
+                }
+              : {}),
+          },
+        },
+        { session },
+      );
+    }
+  }
+  await writeAudit(
+    ctx,
+    {
+      action: "attendance.request_decided",
+      entityType: "employee",
+      entityId: String(r.employeeId),
+      before,
+      after: {
+        approved: approve,
+        kind: r.kind,
+        date: r.date,
+        inTime: r.inTime,
+        outTime: r.outTime,
+      },
+      meta: { requestId: String(r._id), note },
+    },
+    { session },
+  );
 }

@@ -165,6 +165,13 @@ export async function saveAttendanceSettingsAction(
       sandwichRule: checked(data.sandwichRule),
       wfhLimitPerMonth: data.wfhLimitPerMonth,
       optionalHolidayQuota: data.optionalHolidayQuota,
+      timesheets: {
+        mode: data.timesheetMode,
+        categories: String(data.timesheetCategories ?? "")
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean),
+      },
     });
     if (!parsed.success) return fieldErrorState(parsed.error);
     await saveAttendanceSettings(ctx, parsed.data);

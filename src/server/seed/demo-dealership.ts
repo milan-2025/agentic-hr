@@ -53,6 +53,7 @@ const TENANT_COLLECTIONS = [
   "holidays",
   "attendancedays",
   "attendancerequests",
+  "timesheetweeks",
 ] as const;
 
 /**

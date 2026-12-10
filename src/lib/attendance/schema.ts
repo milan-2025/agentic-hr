@@ -82,6 +82,36 @@ export const PAID_DAYS_BASIS_LABELS: Record<(typeof PAID_DAYS_BASES)[number], st
   fixed_26: "Always 26 days (working days only)",
 };
 
+export const TIMESHEET_MODES = ["off", "wfh_field", "everyone"] as const;
+export type TimesheetMode = (typeof TIMESHEET_MODES)[number];
+export const TIMESHEET_MODE_LABELS: Record<TimesheetMode, { label: string; hint: string }> = {
+  off: { label: "Off", hint: "No timesheets. Check-ins are enough." },
+  wfh_field: {
+    label: "Work-from-home and field days",
+    hint: "Proof of work on days nobody sees them at the branch.",
+  },
+  everyone: { label: "Every working day", hint: "Everyone fills one for each day they work." },
+};
+export const DEFAULT_TIMESHEET_CATEGORIES = [
+  "Showroom floor",
+  "Test drives",
+  "Customer visit",
+  "Paperwork",
+  "Training",
+  "Other",
+];
+
+export const timesheetSettingsSchema = z.object({
+  mode: z.enum(TIMESHEET_MODES),
+  /** What employees pick from for each entry. */
+  categories: z
+    .array(z.string().trim().min(1).max(40, "Keep each under 40 characters"))
+    .min(1, "Add at least one")
+    .max(15, "At most 15")
+    .transform((list) => [...new Set(list)]),
+});
+export type TimesheetSettings = z.infer<typeof timesheetSettingsSchema>;
+
 export const attendanceSettingsSchema = z.object({
   paidDaysBasis: z.enum(PAID_DAYS_BASES),
   lateMarks: z.object({
@@ -98,6 +128,7 @@ export const attendanceSettingsSchema = z.object({
   ),
   /** Optional holidays each employee may take a year. */
   optionalHolidayQuota: z.coerce.number().int().min(0).max(10),
+  timesheets: timesheetSettingsSchema,
 });
 export type AttendanceSettings = z.infer<typeof attendanceSettingsSchema>;
 
@@ -107,6 +138,7 @@ export const DEFAULT_ATTENDANCE_SETTINGS: AttendanceSettings = {
   sandwichRule: false,
   wfhLimitPerMonth: null,
   optionalHolidayQuota: 2,
+  timesheets: { mode: "wfh_field", categories: DEFAULT_TIMESHEET_CATEGORIES },
 };
 
 export const GEOFENCE_MODES = ["flag", "strict"] as const;

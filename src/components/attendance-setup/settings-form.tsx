@@ -9,6 +9,8 @@ import { useActionToast } from "@/components/shared/use-action-toast";
 import {
   PAID_DAYS_BASES,
   PAID_DAYS_BASIS_LABELS,
+  TIMESHEET_MODE_LABELS,
+  TIMESHEET_MODES,
   type AttendanceSettings,
 } from "@/lib/attendance/schema";
 import { saveAttendanceSettingsAction } from "@/server/actions/attendance-setup";
@@ -55,7 +57,12 @@ export function AttendanceSettingsForm({
   useActionToast(state);
   const [late, setLate] = useState(settings.lateMarks.enabled);
   const [sandwich, setSandwich] = useState(settings.sandwichRule);
+  const [timesheetMode, setTimesheetMode] = useState(settings.timesheets.mode);
   const e = state.fieldErrors ?? {};
+  // Errors on one activity come keyed "timesheets.categories.3".
+  const categoriesError = Object.entries(e).find(([k]) =>
+    k.startsWith("timesheets.categories"),
+  )?.[1]?.[0];
 
   return (
     <ActionForm action={action} className="grid gap-4" noValidate>
@@ -137,6 +144,62 @@ export function AttendanceSettingsForm({
           hint="Beyond this, HR is alerted."
           errors={e.wfhLimitPerMonth}
         />
+      </FormSection>
+
+      <FormSection
+        title="Timesheets"
+        description="What people worked on, day by day, sent to their manager each week. Pay still comes from attendance, never from timesheet hours."
+      >
+        <fieldset className="grid gap-2 sm:col-span-2">
+          <legend className="mb-1 text-sm font-medium">Who fills a timesheet</legend>
+          {TIMESHEET_MODES.map((m) => (
+            <label
+              key={m}
+              className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3 has-checked:border-primary has-checked:bg-primary/10"
+            >
+              <input
+                type="radio"
+                name="timesheetMode"
+                value={m}
+                checked={timesheetMode === m}
+                onChange={() => setTimesheetMode(m)}
+                className="mt-0.5 accent-primary"
+              />
+              <span className="grid gap-0.5">
+                <span className="text-sm font-medium">{TIMESHEET_MODE_LABELS[m].label}</span>
+                <span className="text-xs text-muted-foreground">
+                  {TIMESHEET_MODE_LABELS[m].hint}
+                </span>
+              </span>
+            </label>
+          ))}
+          {timesheetMode !== "off" ? (
+            <p className="text-xs text-muted-foreground">
+              A day with a check-in but no check-out always needs one: it&apos;s where the employee
+              says when they left.
+            </p>
+          ) : null}
+        </fieldset>
+        <div className={timesheetMode === "off" ? "hidden" : "grid gap-1.5 sm:col-span-2"}>
+          <label htmlFor="timesheetCategories" className="text-sm font-medium">
+            Activities to pick from (one per line)
+          </label>
+          <textarea
+            id="timesheetCategories"
+            name="timesheetCategories"
+            rows={6}
+            defaultValue={settings.timesheets.categories.join("\n")}
+            aria-invalid={categoriesError ? true : undefined}
+            className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+          />
+          {categoriesError ? (
+            <p className="text-xs text-negative" role="alert">
+              {categoriesError}
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">Up to 15, e.g. Test drives.</p>
+          )}
+        </div>
       </FormSection>
 
       <p className="rounded-xl border border-review/40 bg-review/10 p-3 text-sm">

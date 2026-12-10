@@ -65,7 +65,9 @@ test("check-in from 1 km away goes to the manager, who accepts it and approves a
   page,
   context,
 }, info) => {
+  test.setTimeout(120_000); // two logins and first-time page compiles
   const [handle, name] = PEOPLE[info.project.name]!.outside;
+  const reason = `Waiting for a delivery at home (${Date.now().toString(36)})`;
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation(FAR_AWAY);
   await login(page, email(handle));
@@ -85,11 +87,11 @@ test("check-in from 1 km away goes to the manager, who accepts it and approves a
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: /^Work from home/ }).check();
   await dialog.getByLabel("Date").fill(wfhDate);
-  await dialog.getByLabel("Reason").fill("Waiting for a delivery at home");
+  await dialog.getByLabel("Reason").fill(reason);
   await dialog.getByRole("button", { name: "Send request" }).click();
   await expect(dialog).toBeHidden();
   await expect(toast(page, "Sent to your manager.")).toBeVisible();
-  await expect(page.getByText("Waiting for a delivery at home")).toBeVisible();
+  await expect(page.getByText(reason)).toBeVisible();
 
   // The manager.
   await context.clearCookies();
@@ -105,10 +107,7 @@ test("check-in from 1 km away goes to the manager, who accepts it and approves a
   await review.first().getByRole("button", { name: "Accept" }).click();
   await expect(toast(page, "Check-in accepted.")).toBeVisible();
 
-  const request = page
-    .getByRole("listitem")
-    .filter({ hasText: name })
-    .filter({ hasText: "Waiting for a delivery at home" });
+  const request = page.getByRole("listitem").filter({ hasText: name }).filter({ hasText: reason });
   await request.first().getByRole("button", { name: "Approve" }).click();
   await expect(toast(page, "Approved.")).toBeVisible();
   await expectNoHorizontalOverflow(page);

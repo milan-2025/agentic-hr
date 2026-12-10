@@ -180,6 +180,7 @@ describe("settings and branch locations", () => {
       sandwichRule: false,
       wfhLimitPerMonth: null,
       optionalHolidayQuota: 2,
+      timesheets: { mode: "wfh_field", categories: expect.arrayContaining(["Test drives"]) },
     });
     const next = {
       paidDaysBasis: "fixed_26" as const,
@@ -187,6 +188,7 @@ describe("settings and branch locations", () => {
       sandwichRule: true,
       wfhLimitPerMonth: 8,
       optionalHolidayQuota: 2,
+      timesheets: { mode: "everyone" as const, categories: ["Showroom", "Calls"] },
     };
     await setup.saveAttendanceSettings(ctx, next);
     expect(await setup.getAttendanceSettings(ctx)).toEqual(next);

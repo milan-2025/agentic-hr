@@ -8,6 +8,7 @@ import { StatusChip, StatusCode, StatusLegend } from "@/components/attendance/st
 import { ProfileTabs } from "@/components/employees/profile-parts";
 import { AccessDenied } from "@/components/shared/access-denied";
 import { ActionButton } from "@/components/shared/action-button";
+import { ReturnTimesheetDialog } from "@/components/timesheet/return-dialog";
 import { Button } from "@/components/ui/button";
 import { requireMember } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/rbac";
@@ -24,8 +25,10 @@ import {
 import { DAY_MODE_LABELS, type DayStatus } from "@/lib/attendance/day-status";
 import { formatIsoDate, formatMinutes, formatTime } from "@/lib/format";
 import { decideRequestAction, decideReviewAction } from "@/server/actions/attendance";
+import { decideTimesheetAction } from "@/server/actions/timesheets";
 import { pendingReviews, teamDay, teamMonth, type ResolvedDay } from "@/server/services/attendance";
 import { listPendingRequests } from "@/server/services/attendance-requests";
+import { listPendingTimesheets } from "@/server/services/timesheets";
 import { ownEmployeeId } from "@/server/services/employee-queries";
 
 export const metadata: Metadata = { title: "Attendance" };
@@ -71,10 +74,14 @@ export default async function AttendancePage({
   const own = await ownEmployeeId(ctx);
   const isOwn = (id: string) => own != null && String(own) === id;
 
-  const [reviews, requests] = canDecide
-    ? [await pendingReviews(ctx), await listPendingRequests(ctx)]
-    : [[], []];
-  const waiting = reviews.length + requests.length;
+  const [reviews, requests, timesheets] = canDecide
+    ? [
+        await pendingReviews(ctx),
+        await listPendingRequests(ctx),
+        await listPendingTimesheets(ctx, now),
+      ]
+    : [[], [], []];
+  const waiting = reviews.length + requests.length + timesheets.length;
   const tabs = [
     { key: "day", label: "Day", href: `${base}?view=day&date=${date}` },
     { key: "month", label: "Month", href: `${base}?view=month&month=${month}` },
@@ -363,6 +370,84 @@ export default async function AttendancePage({
                       <Check /> Accept
                     </ActionButton>
                   </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="timesheets-heading" className="grid grid-cols-1 gap-3">
+          <div>
+            <h2 id="timesheets-heading" className="font-semibold">
+              Timesheets
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Approving a week also approves the check-out times in it, so those days stop counting
+              as loss of pay.
+            </p>
+          </div>
+          {timesheets.length === 0 ? (
+            <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
+              No timesheets waiting.
+            </p>
+          ) : (
+            <ul className="grid grid-cols-1 gap-2">
+              {timesheets.map((t) => (
+                <li key={t.id} className="grid gap-3 rounded-2xl border bg-card p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium">{t.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Week of {formatIsoDate(t.weekStart)} ·{" "}
+                        <span className="num">{formatMinutes(t.totalMinutes)}</span> logged
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <ReturnTimesheetDialog
+                        companySlug={ctx.companySlug}
+                        id={t.id}
+                        name={t.name}
+                      />
+                      <ActionButton
+                        action={decideTimesheetAction}
+                        fields={{ companySlug: ctx.companySlug, id: t.id, decision: "approve" }}
+                        size="sm"
+                      >
+                        <Check /> Approve
+                      </ActionButton>
+                    </div>
+                  </div>
+                  <ul className="grid gap-2 border-t pt-3">
+                    {t.days.map((d) => (
+                      <li key={d.date} className="grid gap-1 text-sm">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                          <span className="font-medium">
+                            {WEEKDAY_SHORT[weekdayOf(d.date)]}, {formatIsoDate(d.date)} ·{" "}
+                            {DAY_MODE_LABELS[d.day.mode]}
+                          </span>
+                          <span className="num text-xs text-muted-foreground">
+                            Logged {formatMinutes(d.loggedMinutes)}
+                            {d.workedMinutes > 0
+                              ? ` · checked in ${formatMinutes(d.workedMinutes)}`
+                              : ""}
+                          </span>
+                        </div>
+                        {d.leftAt ? (
+                          <p className="text-review">
+                            Forgot to check out: says they left at {d.leftAt}
+                          </p>
+                        ) : null}
+                        <ul className="text-muted-foreground">
+                          {d.entries.map((e) => (
+                            <li key={e.id}>
+                              {e.category} · <span className="num">{formatMinutes(e.minutes)}</span>
+                              {e.note ? ` · ${e.note}` : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </ul>

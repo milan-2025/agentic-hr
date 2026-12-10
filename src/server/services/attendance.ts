@@ -2,7 +2,7 @@ import "server-only";
 import { Types } from "mongoose";
 import { writeAudit } from "@/lib/audit";
 import { can } from "@/lib/auth/rbac";
-import { datesOfMonth, istDateOf } from "@/lib/attendance/dates";
+import { addMonths, datesOfMonth, istDateOf } from "@/lib/attendance/dates";
 import {
   attendanceDateFor,
   expectedMode,
@@ -433,6 +433,32 @@ export async function myMonth(
   const e = await myEmployee(ctx);
   const days = (await monthFor(ctx, [e], month, now)).get(String(e._id))!;
   return { month, days, totals: totalsOf(days) };
+}
+
+/**
+ * Resolved days for some employees over any date range (a week can span two months).
+ * Keyed by employee id; days in date order.
+ */
+export async function resolvedRange(
+  ctx: TenantContext,
+  employeeIds: Types.ObjectId[],
+  from: string,
+  to: string,
+  now: Date,
+): Promise<Map<string, ResolvedDay[]>> {
+  await connectDb();
+  const employees = (await scoped(ctx)
+    .find(Employee, { _id: { $in: employeeIds } })
+    .select(EMP_FIELDS)
+    .lean()) as EmpLite[];
+  const out = new Map<string, ResolvedDay[]>(employees.map((e) => [String(e._id), []]));
+  for (let month = from.slice(0, 7); month <= to.slice(0, 7); month = addMonths(month, 1)) {
+    const days = await monthFor(ctx, employees, month, now);
+    for (const [id, list] of days) {
+      out.get(id)!.push(...list.filter((d) => d.date >= from && d.date <= to));
+    }
+  }
+  return out;
 }
 
 /* ─────────────────────────── Team views ─────────────────────────── */

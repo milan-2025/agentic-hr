@@ -368,6 +368,12 @@ export async function getAttendanceSettings(ctx: TenantContext): Promise<Attenda
     ...DEFAULT_ATTENDANCE_SETTINGS,
     ...raw,
     lateMarks: { ...DEFAULT_ATTENDANCE_SETTINGS.lateMarks, ...(raw.lateMarks ?? {}) },
+    timesheets: {
+      mode: raw.timesheets?.mode ?? DEFAULT_ATTENDANCE_SETTINGS.timesheets.mode,
+      categories: raw.timesheets?.categories?.length
+        ? raw.timesheets.categories
+        : DEFAULT_ATTENDANCE_SETTINGS.timesheets.categories,
+    },
   };
   return attendanceSettingsSchema.parse(merged);
 }
