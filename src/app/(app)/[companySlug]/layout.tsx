@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth/session";
 import { buildNav } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { listMyCompanies } from "@/server/services/company";
+import { ownEmployeeId } from "@/server/services/employee-queries";
 
 /**
  * App shell for everything under /<companySlug>:
@@ -21,7 +22,9 @@ export default async function CompanyLayout({ children, params }: LayoutProps<"/
     listMyCompanies(ctx.userId),
     cookies(),
   ]);
-  const nav = buildNav(ctx.role, ctx.companySlug);
+  const nav = buildNav(ctx.role, ctx.companySlug, {
+    hasEmployeeRecord: ctx.role === "employee" || (await ownEmployeeId(ctx)) !== null,
+  });
   const company = { slug: ctx.companySlug, name: ctx.companyName, role: ctx.role };
   const shellUser = { name: user.name, email: user.email };
 

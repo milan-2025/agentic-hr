@@ -70,3 +70,21 @@ test.describe("employee self-service", () => {
     await expect(page.getByRole("heading", { name: "You don't have access" })).toBeVisible();
   });
 });
+
+test("a manager reaches their own attendance and payslips from the menu", async ({ page }) => {
+  await login(page, "gurpreet@demo-motors.test");
+  await page.waitForURL(`**/${DEMO_SLUG}/dashboard`);
+  const menu = async () => {
+    if (isDesktop(page)) return page.getByRole("navigation", { name: "Main" });
+    await page.getByRole("button", { name: "Open menu" }).click();
+    return page.getByRole("dialog");
+  };
+  await (await menu()).getByRole("link", { name: "My attendance" }).click();
+  await page.waitForURL(`**/${DEMO_SLUG}/me/attendance`);
+  await expect(page.getByRole("heading", { name: /^Today,/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Check (in|out)$/ })).toBeVisible();
+
+  await (await menu()).getByRole("link", { name: "My payslips" }).click();
+  await page.waitForURL(`**/${DEMO_SLUG}/me/payslips`);
+  await expectNoHorizontalOverflow(page);
+});

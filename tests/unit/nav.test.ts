@@ -24,6 +24,11 @@ describe("buildNav", () => {
   it("owner sees every admin section", () => {
     expect(keys("owner")).toEqual([
       "dashboard",
+      "me",
+      "me-attendance",
+      "me-payslips",
+      "me-sales",
+      "me-profile",
       "employees",
       "attendance",
       "leave",
@@ -35,7 +40,6 @@ describe("buildNav", () => {
       "attendance-setup",
       "members",
       "settings",
-      "me",
     ]);
   });
 
@@ -56,6 +60,24 @@ describe("buildNav", () => {
 
   it("hr_admin can't edit salary rules", () => {
     expect(keys("hr_admin")).not.toContain("rules");
+  });
+
+  it("a manager also gets their own pages, right after the dashboard", () => {
+    const nav = buildNav("manager", "acme");
+    expect(nav.groups.map((g) => g.label).slice(0, 2)).toEqual(["Overview", "My space"]);
+    expect(nav.groups[1]!.items.map((i) => [i.label, i.href])).toEqual([
+      ["My home", "/acme/me"],
+      ["My attendance", "/acme/me/attendance"],
+      ["My payslips", "/acme/me/payslips"],
+      ["My sales", "/acme/me/sales"],
+      ["My profile", "/acme/me/profile"],
+    ]);
+    expect(activeNavKey(nav, "/acme/me/attendance")).toBe("me-attendance");
+  });
+
+  it("no My space for an owner who isn't on the payroll", () => {
+    const nav = buildNav("owner", "acme", { hasEmployeeRecord: false });
+    expect(nav.groups.map((g) => g.label)).not.toContain("My space");
   });
 
   it("builds tenant-prefixed hrefs", () => {

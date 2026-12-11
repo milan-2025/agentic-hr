@@ -160,7 +160,16 @@ export type Nav = {
   homeHref: string;
 };
 
-export function buildNav(role: Role, slug: string): Nav {
+/**
+ * `hasEmployeeRecord`: the login is linked to an employee (managers, HR and owners usually
+ * are: they get paid and mark attendance like everyone else). Admin roles then also get
+ * "My space" with the same pages an employee has.
+ */
+export function buildNav(
+  role: Role,
+  slug: string,
+  opts: { hasEmployeeRecord?: boolean } = {},
+): Nav {
   const href = (path: string) => `/${slug}/${path}`;
   const selfItems: NavItem[] = SELF_ITEMS.map(({ path, ...i }) => ({ ...i, href: href(path) }));
 
@@ -180,10 +189,17 @@ export function buildNav(role: Role, slug: string): Nav {
       .map(({ path, anyOf: _anyOf, ...i }) => ({ ...i, href: href(path) })),
   })).filter((g) => g.items.length > 0);
 
-  groups.push({
-    label: "Me",
-    items: [{ key: "me", label: "My payslips & sales", href: href("me"), icon: "me" }],
-  });
+  if (opts.hasEmployeeRecord ?? true) {
+    // Right after the overview: their own pay and attendance matter as much as the team's.
+    const own: NavGroup = {
+      label: "My space",
+      items: selfItems.map((i) => ({
+        ...i,
+        label: i.key === "me" ? "My home" : `My ${i.label.toLowerCase()}`,
+      })),
+    };
+    groups.splice(groups[0]?.label === "Overview" ? 1 : 0, 0, own);
+  }
 
   return { mode: "admin", groups, tabs: [], homeHref: href("dashboard") };
 }
