@@ -15,7 +15,7 @@ import { AttendanceDay, AttendanceRequest, Employee, TimesheetWeek } from "@/lib
 import { withTransaction } from "@/lib/db/transaction";
 import { scoped, type TenantContext } from "@/lib/tenant";
 import { DomainError, ForbiddenError } from "@/server/errors";
-import { assertCanManage } from "./attendance";
+import { assertCanManage, selfExcluded } from "./attendance";
 import { employeeScope, fullName, ownEmployeeId } from "./employee-queries";
 
 export type RequestRow = {
@@ -164,7 +164,7 @@ export async function listPendingRequests(ctx: TenantContext): Promise<RequestRo
   if (!can(ctx.role, "attendance:approve")) return [];
   const scope = await employeeScope(ctx);
   if (scope.kind === "none") return [];
-  const own = await ownEmployeeId(ctx);
+  const own = await selfExcluded(ctx);
   const filter: Record<string, unknown> = { status: "pending" };
   if (scope.kind === "team") filter.employeeId = { $in: scope.ids };
   const db = scoped(ctx);

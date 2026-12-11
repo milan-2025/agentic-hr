@@ -19,7 +19,7 @@ import { AttendanceRequest, Employee, TimesheetWeek } from "@/lib/db/models";
 import { withTransaction } from "@/lib/db/transaction";
 import { scoped, type TenantContext } from "@/lib/tenant";
 import { DomainError, ForbiddenError } from "@/server/errors";
-import { assertCanManage, resolvedRange, type ResolvedDay } from "./attendance";
+import { assertCanManage, resolvedRange, selfExcluded, type ResolvedDay } from "./attendance";
 import { applyRequestDecision } from "./attendance-requests";
 import { getAttendanceSettings } from "./attendance-setup";
 import { employeeScope, fullName, ownEmployeeId } from "./employee-queries";
@@ -340,7 +340,7 @@ export async function listPendingTimesheets(
   if (!can(ctx.role, "attendance:approve")) return [];
   const scope = await employeeScope(ctx);
   if (scope.kind === "none") return [];
-  const own = await ownEmployeeId(ctx);
+  const own = await selfExcluded(ctx);
   const filter: Record<string, unknown> = { status: "submitted" };
   if (scope.kind === "team") filter.employeeId = { $in: scope.ids };
   const db = scoped(ctx);

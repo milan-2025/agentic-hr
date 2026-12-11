@@ -26,10 +26,15 @@ import { DAY_MODE_LABELS, type DayStatus } from "@/lib/attendance/day-status";
 import { formatIsoDate, formatMinutes, formatTime } from "@/lib/format";
 import { decideRequestAction, decideReviewAction } from "@/server/actions/attendance";
 import { decideTimesheetAction } from "@/server/actions/timesheets";
-import { pendingReviews, teamDay, teamMonth, type ResolvedDay } from "@/server/services/attendance";
+import {
+  pendingReviews,
+  selfExcluded,
+  teamDay,
+  teamMonth,
+  type ResolvedDay,
+} from "@/server/services/attendance";
 import { listPendingRequests } from "@/server/services/attendance-requests";
 import { listPendingTimesheets } from "@/server/services/timesheets";
-import { ownEmployeeId } from "@/server/services/employee-queries";
 
 export const metadata: Metadata = { title: "Attendance" };
 
@@ -71,7 +76,7 @@ export default async function AttendancePage({
   const date = [parseIsoDate(one(sp.date), today), today].sort()[0]!;
   const month = [parseMonth(one(sp.month), thisMonth), thisMonth].sort()[0]!;
   const base = `/${ctx.companySlug}/attendance`;
-  const own = await ownEmployeeId(ctx);
+  const own = await selfExcluded(ctx);
   const isOwn = (id: string) => own != null && String(own) === id;
 
   const [reviews, requests, timesheets] = canDecide

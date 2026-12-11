@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { AttendanceDay, AuditLog, Company, Employee } from "@/lib/db/models";
+import { AttendanceDay, AuditLog, Company, Employee, Membership } from "@/lib/db/models";
 import { scoped, type TenantContext } from "@/lib/tenant";
 import { DomainError, ForbiddenError } from "@/server/errors";
 import { setupTestDb } from "../helpers/mongo";
@@ -205,6 +205,22 @@ describe("manager corrections", () => {
     const rows = await att.teamDay(boss.ctx, MON, at("21:00"));
     expect(rows.map((r) => r.name)).toEqual(["Aman"]);
     expect(rows[0]!.day.status).toBe("half_day");
+  });
+});
+
+describe("owner's own attendance", () => {
+  it("a lone owner may fix their own day; once there's an HR admin, HR does it", async () => {
+    const { id } = await emp.createEmployee(owner, { ...job, firstName: "Rajesh" });
+    await scoped(owner).updateOne(Employee, { _id: id }, { $set: { userId: owner.userId } });
+
+    await att.markDay(owner, id, MON, "present", "Was at the bank all day", at("20:00"));
+    const log = await scoped(owner).findOne(AuditLog, { action: "attendance.marked" }).lean();
+    expect(String(log!.actorUserId)).toBe(String(owner.userId)); // self-approval is visible
+
+    await scoped(owner).create(Membership, { userId: new Types.ObjectId(), role: "hr_admin" });
+    await expect(
+      att.markDay(owner, id, MON, "absent", "Changed my mind", at("20:05")),
+    ).rejects.toThrow(/your own/);
   });
 });
 

@@ -23,6 +23,7 @@ import {
   Branch,
   Employee,
   Holiday,
+  Membership,
   Shift,
 } from "@/lib/db/models";
 import { withTransaction } from "@/lib/db/transaction";
@@ -534,13 +535,34 @@ export async function teamMonth(
 
 /* ─────────────────────────── Manager actions ─────────────────────────── */
 
+/**
+ * Nobody decides their own attendance, except an owner when the company has no other
+ * owner or HR admin to do it (small companies). Those decisions are audited like any other.
+ */
+export async function ownerMaySelfApprove(ctx: TenantContext): Promise<boolean> {
+  if (ctx.role !== "owner") return false;
+  const others = await scoped(ctx).countDocuments(Membership, {
+    status: "active",
+    role: { $in: ["owner", "hr_admin"] },
+    userId: { $ne: ctx.userId },
+  });
+  return others === 0;
+}
+
+/** The viewer's own employee id when their own records must be left to someone else. */
+export async function selfExcluded(ctx: TenantContext): Promise<Types.ObjectId | null> {
+  const own = await ownEmployeeId(ctx);
+  if (!own) return null;
+  return (await ownerMaySelfApprove(ctx)) ? null : own;
+}
+
 /** May this viewer decide for this employee? HR: anyone; a manager: their reports. Never themselves. */
 export async function assertCanManage(
   ctx: TenantContext,
   employeeId: Types.ObjectId,
 ): Promise<void> {
   if (!can(ctx.role, "attendance:approve")) throw new ForbiddenError();
-  const own = await ownEmployeeId(ctx);
+  const own = await selfExcluded(ctx);
   if (own?.equals(employeeId)) {
     throw new ForbiddenError("You can't approve or change your own attendance.");
   }
@@ -614,7 +636,7 @@ export async function pendingReviews(ctx: TenantContext): Promise<ReviewRow[]> {
   await connectDb();
   if (!can(ctx.role, "attendance:approve")) return [];
   const scope = await employeeScope(ctx);
-  const own = await ownEmployeeId(ctx);
+  const own = await selfExcluded(ctx);
   const filter: Record<string, unknown> = { "review.state": "pending" };
   if (scope.kind === "team") filter.employeeId = { $in: scope.ids };
   if (scope.kind === "none") return [];
