@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { FormActions, FormSection, SelectField } from "@/components/employees/form-layout";
 import { ActionForm } from "@/components/shared/action-form";
+import { FormField } from "@/components/shared/form-field";
 import { FormMessage } from "@/components/shared/form-message";
 import { useActionToast } from "@/components/shared/use-action-toast";
 import { WEEKDAY_SHORT } from "@/lib/attendance/dates";
@@ -21,7 +22,7 @@ export function WorkSetupForm({
 }: {
   companySlug: string;
   employeeId: string;
-  work: { mode: WorkMode; wfhDays: number[]; shiftId: string | null };
+  work: { mode: WorkMode; wfhDays: number[]; shiftId: string | null; biometricId: string | null };
   shifts: { id: string; name: string; startTime: string; endTime: string; isDefault: boolean }[];
   cancelHref: string;
 }) {
@@ -118,6 +119,21 @@ export function WorkSetupForm({
               </option>
             ))}
         </SelectField>
+      </FormSection>
+
+      <FormSection
+        title="Biometric machine"
+        description="The number the fingerprint / face machine shows for them, so its attendance file can be imported."
+      >
+        <FormField
+          label="Machine ID (optional)"
+          name="biometricId"
+          defaultValue={work.biometricId ?? ""}
+          placeholder="e.g. 107"
+          maxLength={20}
+          hint="Often called Enroll No, AC-No or User ID on the machine."
+          errors={e.biometricId}
+        />
       </FormSection>
       <FormActions cancelHref={cancelHref} submitLabel="Save changes" />
     </ActionForm>

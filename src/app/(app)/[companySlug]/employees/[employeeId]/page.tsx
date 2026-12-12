@@ -235,6 +235,7 @@ export default async function EmployeeProfilePage({
                   </span>
                 ) : null}
               </Field>
+              <Field label="Machine ID">{e.work.biometricId ?? "Not set"}</Field>
             </ProfileCard>
             {portalCard}
             {e.directReports.length > 0 ? (

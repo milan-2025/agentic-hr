@@ -241,6 +241,7 @@ export type EmployeeProfile = {
     mode: WorkMode;
     wfhDays: number[];
     shift: { id: string; name: string; startTime: string; endTime: string; isOwn: boolean } | null;
+    biometricId: string | null;
   };
   /** Personal + statutory + bank are only filled for full access (not for managers). */
   personal: {
@@ -361,6 +362,7 @@ async function buildProfile(
     work: {
       mode: (e.workMode ?? "office") as WorkMode,
       wfhDays: e.wfhDays ?? [],
+      biometricId: e.biometricId ?? null,
       shift: shift
         ? {
             id: String(shift._id),

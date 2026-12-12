@@ -69,6 +69,8 @@ const employeeSchema = new Schema(
     /** Hybrid only: weekdays worked from home (0 = Sunday). */
     wfhDays: { type: [Number], default: [] },
     shiftId: { type: Schema.Types.ObjectId, ref: "Shift", default: null },
+    /** The number the biometric machine knows them by (e.g. "107"), for attendance import. */
+    biometricId: { type: String, trim: true, maxlength: 20, default: null },
 
     currentAddress: { type: addressSchema, default: null },
     permanentAddress: { type: addressSchema, default: null },
@@ -118,6 +120,10 @@ employeeSchema.index({ companyId: 1, employeeCode: 1 }, { unique: true });
 employeeSchema.index(
   { companyId: 1, userId: 1 },
   { unique: true, partialFilterExpression: { userId: { $type: "objectId" } } },
+);
+employeeSchema.index(
+  { companyId: 1, biometricId: 1 },
+  { unique: true, partialFilterExpression: { biometricId: { $type: "string" } } },
 );
 employeeSchema.index({ companyId: 1, status: 1, firstName: 1 });
 employeeSchema.index({ companyId: 1, managerId: 1 });

@@ -37,6 +37,8 @@ const punchSchema = new Schema(
     },
     ip: { type: String, default: null },
     by: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    /** source "import": which import added it, so that import can be undone. */
+    importId: { type: Schema.Types.ObjectId, ref: "AttendanceImport", default: null },
   },
   { _id: false },
 );
@@ -169,3 +171,28 @@ export type TimesheetWeekRaw = InferSchemaType<typeof timesheetWeekSchema>;
 
 const makeTimesheet = () => model("TimesheetWeek", timesheetWeekSchema);
 export const TimesheetWeek = reuseModel("TimesheetWeek", timesheetWeekSchema, makeTimesheet);
+
+/** One attendance file uploaded by HR: what it changed, and whether it was undone. */
+const attendanceImportSchema = new Schema(
+  {
+    ...tenantFields,
+    fileName: { type: String, required: true, maxlength: 200 },
+    format: { type: String, enum: ["punches", "daily"], required: true },
+    from: { type: String, required: true },
+    to: { type: String, required: true },
+    rows: { type: Number, required: true },
+    people: { type: Number, required: true },
+    days: { type: Number, required: true },
+    punches: { type: Number, required: true },
+    skipped: { type: Number, default: 0 },
+    unknownIds: { type: [String], default: [] },
+    undoneAt: { type: Date, default: null },
+    undoneBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+  },
+  { timestamps: true },
+);
+attendanceImportSchema.plugin(tenantPlugin);
+attendanceImportSchema.index({ companyId: 1, createdAt: -1 });
+
+const makeImport = () => model("AttendanceImport", attendanceImportSchema);
+export const AttendanceImport = reuseModel("AttendanceImport", attendanceImportSchema, makeImport);

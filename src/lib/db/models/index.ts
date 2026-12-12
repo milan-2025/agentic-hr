@@ -10,4 +10,4 @@ export { Employee } from "./employee";
 export { EmployeeDocument } from "./document";
 export { OnboardingLink } from "./onboarding-link";
 export { Holiday, Shift } from "./attendance-setup";
-export { AttendanceDay, AttendanceRequest, TimesheetWeek } from "./attendance";
+export { AttendanceDay, AttendanceImport, AttendanceRequest, TimesheetWeek } from "./attendance";

@@ -41,6 +41,8 @@ export const AUDIT_ACTIONS = [
   "attendance.marked",
   "attendance.review_decided",
   "attendance.request_decided",
+  "attendance.imported",
+  "attendance.import_undone",
   "timesheet.decided",
   "branch.location_updated",
   "document.uploaded",

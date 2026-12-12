@@ -36,6 +36,8 @@ const companySchema = new Schema(
         categories: { type: [String], default: undefined },
       },
     },
+    /** Column names of the last attendance import, so the next file maps itself. */
+    attendanceImportColumns: { type: Map, of: String, default: undefined },
     /** Employee codes: `${prefix}-${zero-padded number}`, e.g. DM-0001. */
     employeeCode: {
       prefix: { type: String, trim: true, uppercase: true, maxlength: 6, default: "EMP" },

@@ -246,6 +246,7 @@ export async function saveWorkSetupAction(
       workMode: data.workMode,
       wfhDays: formData.getAll("wfhDays").map(Number),
       shiftId: data.shiftId,
+      biometricId: data.biometricId,
     });
     if (!parsed.success) return fieldErrorState(parsed.error);
     await updateEmployeeWorkSetup(ctx, employeeId.data, parsed.data);

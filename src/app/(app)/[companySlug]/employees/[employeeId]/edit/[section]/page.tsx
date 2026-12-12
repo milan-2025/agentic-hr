@@ -84,6 +84,7 @@ export default async function EditEmployeeSectionPage({
           mode: e.work.mode,
           wfhDays: e.work.wfhDays,
           shiftId: e.work.shift?.isOwn ? e.work.shift.id : null,
+          biometricId: e.work.biometricId,
         }}
         shifts={shifts}
         cancelHref={back}

@@ -15,6 +15,7 @@ import {
   updateEmployeeWorkSetup,
 } from "@/server/services/attendance-setup";
 import { createCompany } from "@/server/services/company";
+import { linkMachineId } from "@/server/services/attendance-import";
 import { createEmployee } from "@/server/services/employees";
 import { saveOrgItem } from "@/server/services/org";
 import {
@@ -54,6 +55,7 @@ const TENANT_COLLECTIONS = [
   "attendancedays",
   "attendancerequests",
   "timesheetweeks",
+  "attendanceimports",
 ] as const;
 
 /**
@@ -164,6 +166,14 @@ async function seedAttendanceSetup(
       wfhDays: w.wfhDays ?? [],
       shiftId: w.lateShift ? lateShiftId : undefined,
     });
+  }
+  // Biometric machine IDs 101, 102, ... The last two staff have none, so an import can show
+  // the "Who are these IDs?" linking step.
+  for (const [i, p] of DEMO_PEOPLE.entries()) {
+    const employeeId = ids.employeeIds.get(p.handle);
+    if (employeeId && i < DEMO_PEOPLE.length - 2) {
+      await linkMachineId(ctx, employeeId, String(101 + i));
+    }
   }
   const year = Number(istDateOf(now).slice(0, 4));
   await addNationalHolidays(ctx, year);

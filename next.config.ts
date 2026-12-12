@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Dev-only badge; bottom-left would cover the collapsed sidebar's expand button.
   devIndicators: { position: "bottom-right" },
+  // An attendance import sends up to 50,000 compact rows (about 2.5 MB) in one action.
+  experimental: { serverActions: { bodySizeLimit: "5mb" } },
   serverExternalPackages: ["@node-rs/argon2", "mongoose"],
   turbopack: {
     rules: {

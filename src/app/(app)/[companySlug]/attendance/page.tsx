@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, MapPin, PenLine, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, MapPin, PenLine, Upload, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -507,12 +507,21 @@ export default async function AttendancePage({
 
   return (
     <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-5">
-      <header className="ahr-fade-up">
-        <h1 className="text-2xl font-semibold tracking-tight">Attendance</h1>
-        <p className="text-sm text-muted-foreground">
-          {can(ctx.role, "employees:read") ? "Everyone in the company." : "Your team."} Times are
-          India time.
-        </p>
+      <header className="ahr-fade-up flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Attendance</h1>
+          <p className="text-sm text-muted-foreground">
+            {can(ctx.role, "employees:read") ? "Everyone in the company." : "Your team."} Times are
+            India time.
+          </p>
+        </div>
+        {can(ctx.role, "employees:write") ? (
+          <Button asChild variant="outline">
+            <Link href={`${base}/import`}>
+              <Upload /> Import
+            </Link>
+          </Button>
+        ) : null}
       </header>
       <ProfileTabs tabs={tabs} active={view} />
       <div className="ahr-fade-up min-w-0">{body}</div>

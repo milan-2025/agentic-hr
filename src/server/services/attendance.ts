@@ -59,7 +59,7 @@ function oid(id: string, what = "Not found."): Types.ObjectId {
   return new Types.ObjectId(id);
 }
 
-async function loadShifts(
+export async function loadShifts(
   ctx: TenantContext,
 ): Promise<{ byId: Map<string, ShiftFull>; fallback: ShiftFull }> {
   const defaultId = await ensureDefaultShift(ctx);

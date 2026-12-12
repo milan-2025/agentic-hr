@@ -176,6 +176,17 @@ export const workSetupSchema = z
     workMode: workModeSchema,
     /** Hybrid only: weekdays worked from home (0 = Sunday). */
     wfhDays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+    /** Machine number for attendance import ("107"); empty = none. */
+    biometricId: z.preprocess(
+      blank,
+      z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9-]{1,20}$/, "Letters, numbers and - only (as the machine shows it)")
+        .transform((v) => (/^\d+$/.test(v) ? String(Number.parseInt(v, 10)) : v.toUpperCase()))
+        .nullable()
+        .default(null),
+    ),
     /** Empty = the company's default shift. */
     shiftId: z.preprocess(
       blank,

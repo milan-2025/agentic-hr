@@ -469,7 +469,8 @@ export type WorkSetup = { workMode: WorkMode; wfhDays: number[]; shiftId: string
 export async function updateEmployeeWorkSetup(
   ctx: TenantContext,
   employeeId: string,
-  input: WorkSetupInput,
+  /** `biometricId` left out keeps the current one. */
+  input: Omit<WorkSetupInput, "biometricId"> & { biometricId?: string | null },
 ): Promise<void> {
   await connectDb();
   const _id = oid(employeeId, "Employee not found.");
@@ -482,7 +483,24 @@ export async function updateEmployeeWorkSetup(
     // The default shift is stored as "none", so changing the default moves them too.
     if (shift.isDefault) shiftId = null;
   }
-  const next = { workMode: input.workMode, wfhDays: input.wfhDays, shiftId };
+  const next = {
+    workMode: input.workMode,
+    wfhDays: input.wfhDays,
+    shiftId,
+    ...(input.biometricId !== undefined ? { biometricId: input.biometricId } : {}),
+  };
+  if (next.biometricId) {
+    const taken = await db
+      .findOne(Employee, { biometricId: next.biometricId, _id: { $ne: _id } })
+      .select("firstName lastName")
+      .lean();
+    if (taken) {
+      throw new DomainError(
+        `${[taken.firstName, taken.lastName].filter(Boolean).join(" ")} already has this machine ID.`,
+        "biometricId",
+      );
+    }
+  }
   await withTransaction(async (session) => {
     const before = await db.findById(Employee, _id, { session }).lean();
     if (!before) throw new DomainError("Employee not found.");
@@ -497,6 +515,7 @@ export async function updateEmployeeWorkSetup(
           workMode: before.workMode,
           wfhDays: before.wfhDays,
           shiftId: before.shiftId ? String(before.shiftId) : null,
+          biometricId: before.biometricId ?? null,
         },
         after: { ...next, shiftId: shiftId ? String(shiftId) : null },
         meta: { section: "work" },

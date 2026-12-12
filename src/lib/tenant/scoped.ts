@@ -126,6 +126,27 @@ export function scoped(ctx: TenantContext) {
       });
     },
 
+    /**
+     * Many updateOne writes in one round trip, in order. companyId is forced into every
+     * filter (and so onto upserted documents); createdBy is stamped on insert.
+     */
+    bulkUpdate<T extends TenantDoc>(
+      model: Model<T>,
+      ops: { filter: QueryFilter<T>; update: UpdateQuery<T>; upsert?: boolean }[],
+      opts: Opts = {},
+    ) {
+      return model.bulkWrite(
+        ops.map((op) => ({
+          updateOne: {
+            filter: where(op.filter),
+            update: writeUpdate(op.update, !!op.upsert),
+            upsert: !!op.upsert,
+          },
+        })) as Parameters<Model<T>["bulkWrite"]>[0],
+        { session: opts.session ?? undefined, ordered: true },
+      );
+    },
+
     deleteOne<T extends TenantDoc>(model: Model<T>, filter: QueryFilter<T>, opts: Opts = {}) {
       return model.deleteOne(where(filter), { session: opts.session ?? undefined });
     },
